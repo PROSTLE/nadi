@@ -1,0 +1,9 @@
+# Start Nadi at boot on the QNX Everywhere Raspberry Pi image.
+# Append to /system/etc/startup/post_startup.sh (as root), adjust the path.
+#
+# The health unit then comes up with the board: no login, no shell.
+
+if [ -x /data/home/qnxuser/nadi/bin/nadi_super ]; then
+    cd /data/home/qnxuser/nadi
+    ./bin/nadi_super -d web > /tmp/nadi.log 2>&1 &
+fi

@@ -1,0 +1,17 @@
+
+Nadi evaluation: 350 missions (seeds 1..350), 30 min each
+Healthy missions: 44, false ALERTs: 0
+Fault missions with an ALERT before the fault began: 0
+
+fault                      runs     Nadi  redline only Nadi  median lead diag@alert diag@+30s
+oil_filter_clog              44       44       44         0        349 s     44/44      44/44 
+turbo_degradation            44       44        0        44        nan s     44/44      44/44 
+wastegate_stuck              44       44       34        10        259 s     44/44      44/44 
+induction_leak               44       44        0        44        nan s     44/44      44/44 
+ignition_misfire             44       44       44         0        376 s     44/44      44/44 
+coolant_loss                 43       43       43         0        188 s     43/43      43/43 
+egt_sensor_drift             43       43       34         9        321 s     43/43      43/43 
+
+Engine faults where both fired: 165. Nadi first in 165. Lead time p25/median/p75: 193 / 303 / 423 s
+Detection delay after fault onset, median: 76 s; fault severity at detection, median: 11%
+EGT sensor drift missions where the redline baseline raised a (false) engine alarm: 34/43

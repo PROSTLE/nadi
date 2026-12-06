@@ -1,0 +1,123 @@
+/*
+ * nadi_diag - names the fault and estimates the time to a limit.
+ *
+ * Deliberately a separate, untrusted, budget-limited process:
+ *   - SCHED_SPORADIC on QNX: it may use 20 ms of CPU per 100 ms at
+ *     priority 20, then drops to priority 5. However badly it behaves, it
+ *     cannot take more than its budget at its normal priority.
+ *   - It drops the ability to raise its priority or attach new paths.
+ *   - It writes a heartbeat; nadi_super restarts it if it crashes or hangs.
+ *   - The twin never waits for it: if diag dies, detection keeps running and
+ *     only the fault NAME and the time-to-limit go blank until it is back.
+ *
+ * Chaos switches (from the dashboard or nadi_ctl) let you prove all of that:
+ *   hog   - spin the CPU for 15 s
+ *   hang  - stop answering (heartbeat stops)
+ *   crash - segfault
+ */
+#define _GNU_SOURCE
+#include "../core/diag.h"
+#include "nadi_shm.h"
+#include "rt.h"
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define DIAG_PRIO      20
+#define DIAG_LOW_PRIO  5
+#define BUDGET_MS      20.0
+#define PERIOD_MS      100.0
+
+static volatile sig_atomic_t g_stop;
+static void on_sig(int s) { (void)s; g_stop = 1; }
+
+int main(void)
+{
+    signal(SIGINT, on_sig);
+    signal(SIGTERM, on_sig);
+    struct nadi_shm *shm = nadi_shm_open(0);
+    if (!shm) { fprintf(stderr, "nadi_diag: shared memory not found\n"); return 1; }
+
+    rt_set_sporadic(DIAG_PRIO, DIAG_LOW_PRIO, BUDGET_MS, PERIOD_MS);
+    rt_drop_abilities();
+    int prio = 0, pol = rt_current_policy(&prio);
+#ifdef SCHED_SPORADIC
+    if (pol == SCHED_SPORADIC)
+        printf("nadi_diag: SCHED_SPORADIC priority %d, budget %.0f ms per %.0f ms, then priority %d\n",
+               prio, BUDGET_MS, PERIOD_MS, DIAG_LOW_PRIO);
+    else
+#endif
+        printf("nadi_diag: %s priority %d (no sporadic server on this OS)\n", rt_policy_name(pol), prio);
+    fflush(stdout);
+
+    struct nadi_diag g;
+    nadi_diag_init(&g);
+    struct nadi_detector d;
+    nadi_det_init(&d);
+    struct nadi_health h;
+    struct nadi_cmd cmd;
+    SHM_READ(shm, cmd, &cmd);
+    uint32_t seen_chaos = cmd.chaos_seq;
+    double last_t = -1;
+    uint64_t runs = 0;
+    struct rt_timer *tm = rt_timer_start(250000000ull, DIAG_PRIO);   /* 4 Hz */
+
+    while (!g_stop) {
+        rt_timer_wait(tm);
+        __atomic_store_n(&shm->diag_heartbeat_ns, rt_now_ns(), __ATOMIC_RELEASE);
+
+        SHM_READ(shm, cmd, &cmd);
+        int chaos = 0;
+        if (cmd.chaos_seq != seen_chaos) { seen_chaos = cmd.chaos_seq; chaos = cmd.chaos; }
+        if (chaos == CHAOS_CRASH) {
+            fprintf(stderr, "nadi_diag: chaos: crashing on purpose\n");
+            volatile int *bad = NULL;
+            *bad = 1;                                   /* SIGSEGV */
+        }
+        if (chaos == CHAOS_HANG) {
+            fprintf(stderr, "nadi_diag: chaos: hanging (no heartbeat)\n");
+            SHM_WRITE(shm, diag, shm->diag.chaos_active = 2);
+            for (;;) pause();
+        }
+        if (chaos == CHAOS_HOG) {
+            fprintf(stderr, "nadi_diag: chaos: spinning the CPU for 15 s\n");
+            SHM_WRITE(shm, diag, shm->diag.chaos_active = 1);
+            uint64_t end = rt_now_ns() + 15000000000ull;
+            volatile double x = 1.0;
+            while (rt_now_ns() < end) {
+                x = x * 1.0000001 + 1e-9;
+                __atomic_store_n(&shm->diag_heartbeat_ns, rt_now_ns(), __ATOMIC_RELEASE);
+            }
+            SHM_WRITE(shm, diag, shm->diag.chaos_active = 0);
+        }
+
+        if (!SHM_READ(shm, health, &h) || h.t == last_t) continue;
+        if (h.t + 1e-6 < last_t) nadi_diag_init(&g);           /* new flight */
+        last_t = h.t;
+
+        /* rebuild the detector view the classifier needs */
+        d.level = h.level;
+        memcpy(d.meas1, h.meas, sizeof d.meas1);
+        memcpy(d.zf, h.zf, sizeof d.zf);
+        memcpy(d.cpos, h.cpos, sizeof d.cpos);
+        memcpy(d.cneg, h.cneg, sizeof d.cneg);
+        nadi_diag_update(&g, &d);
+        runs++;
+
+        SHM_WRITE(shm, diag, {
+            shm->diag.t = h.t;
+            shm->diag.cls = g.cls;
+            memcpy(shm->diag.prob, g.prob, sizeof g.prob);
+            shm->diag.confidence = g.confidence;
+            shm->diag.ttl_s = g.ttl_s;
+            shm->diag.ttl_ch = g.ttl_ch;
+            shm->diag.runs = runs;
+            shm->diag.rt_policy = pol;
+            shm->diag.budget_ms = BUDGET_MS;
+            shm->diag.period_ms = PERIOD_MS;
+        });
+    }
+    return 0;
+}

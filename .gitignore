@@ -1,0 +1,5 @@
+build/
+build-qnx-*/
+scratch/
+*.o
+__pycache__/
