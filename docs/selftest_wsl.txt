@@ -1,0 +1,69 @@
+Nadi self-test (scripts/selftest.sh), run on the development host
+Host: Windows 11, WSL2 Ubuntu 24.04, kernel 6.6.87.2-microsoft-standard-WSL2,
+AMD Ryzen 5 5600H (12 threads). Linux build: no sporadic server, no resource
+managers, clock_nanosleep instead of a QNX timer pulse. WSL2 is NOT a real-time
+system; these timing figures are a baseline to compare against the QNX target.
+
+== 2026-12-06T15:32:57Z  Linux 6.6.87.2-microsoft-standard-WSL2  12 CPUs
+== after the twin learned the engine (healthy)
+t=438 s  level=NOMINAL  score=0.00  learning=100%
+Nadi alert: no   redline alarm: no
+twin loop: SCHED_FIFO prio 60, period 4440.9/10000.0/15520.1 us (min/avg/max), misses 1 of 6203
+  nadi_engine  pid 436     restarts 0
+  nadi_twin    pid 434     restarts 0
+  nadi_diag    pid 435     restarts 0
+  nadi_bridge  pid 437     restarts 0
+injected oil_filter_clog (full severity after 90 s)
+== 30 s into an oil-filter fault
+t=468 s  level=ALERT  score=6.04  learning=100%
+Nadi alert: yes   redline alarm: no
+  alert at t=455 s on oilp
+diagnosis: Oil filter clogging (98%)
+time to oilp limit: 193 s
+twin loop: SCHED_FIFO prio 60, period 4440.9/10000.0/15520.1 us (min/avg/max), misses 1 of 9207
+chaos hog sent to nadi_diag
+== after nadi_diag spun the CPU for 15 s
+time to oilp limit: 140 s
+twin loop: SCHED_FIFO prio 60, period 4440.9/10000.0/15520.1 us (min/avg/max), misses 1 of 10809
+  nadi_engine  pid 436     restarts 0
+  nadi_twin    pid 434     restarts 0
+  nadi_diag    pid 435     restarts 0
+  nadi_bridge  pid 437     restarts 0
+chaos crash sent to nadi_diag
+chaos hang sent to nadi_diag
+== after nadi_diag was crashed, then hung
+t=493 s  level=ALERT  score=29.90  learning=100%
+Nadi alert: yes   redline alarm: no
+  alert at t=455 s on oilp
+diagnosis: Oil filter clogging (98%)
+twin loop: SCHED_FIFO prio 60, period 3328.7/10000.0/16436.0 us (min/avg/max), misses 2 of 11714
+  nadi_engine  pid 436     restarts 0
+  nadi_twin    pid 434     restarts 0
+  nadi_diag    pid 464     restarts 2 hung: heartbeat lost, killed
+  nadi_bridge  pid 437     restarts 0
+== end
+t=538 s  level=ALERT  score=128.09  learning=100%
+Nadi alert: yes   redline alarm: yes
+  alert at t=455 s on oilp
+  redline at t=514 s on oilp
+diagnosis: Oil filter clogging (98%)
+time to oilt limit: 577 s
+== supervisor log
+nadi_twin: SCHED_FIFO priority 60 (granted), timer=clock_nanosleep
+nadi_diag: SCHED_OTHER priority 0 (no sporadic server on this OS)
+nadi_engine: running (seed 42, warp 8x until t=430 s)
+nadi_bridge: dashboard on port 8080 (web dir web)
+nadi_super: Nadi is up. Dashboard: http://<this-machine>:8080/
+nadi_diag: chaos: spinning the CPU for 15 s
+nadi_diag: chaos: crashing on purpose
+nadi_super: restarted nadi_diag (killed by signal 11)
+nadi_diag: SCHED_OTHER priority 0 (no sporadic server on this OS)
+nadi_diag: chaos: hanging (no heartbeat)
+nadi_super: nadi_diag missed its heartbeat for 3 s, killing it
+nadi_super: restarted nadi_diag (hung: heartbeat lost, killed)
+nadi_diag: SCHED_OTHER priority 0 (no sporadic server on this OS)
+
+Reading: with a 90 s fault ramp (demo speed) Nadi alerted 59 s before the redline
+(t=455 vs t=514). The diagnosis process was hogged, crashed and hung; the twin
+kept running and detection never stopped. Two late wake-ups (>15 ms) in about
+11,700 ticks on WSL2: expected on a non-real-time host.
