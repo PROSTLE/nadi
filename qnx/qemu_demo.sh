@@ -43,6 +43,23 @@ if [ ! -f local/options ]; then
     mkqnximage --type=qemu --arch=x86_64
 fi
 if [ -e /dev/kvm ]; then echo "   KVM available: the VM runs on the real CPU"; else echo "   no KVM: the VM is emulated (slower, noisier timing)"; fi
+# Network for the VM: QNX's helper wants a bridge (br0, 172.31.1.0/24) with
+# DHCP from dnsmasq. Its check-net script calls net.sh without arguments when
+# run as root, so set it up directly. Must be redone after WSL restarts.
+for t in brctl arp dnsmasq; do
+    command -v $t > /dev/null || { echo "   installing network tools"; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq bridge-utils net-tools dnsmasq > /dev/null; break; }
+done
+HELPER=$(qemu-system-x86_64 --help | grep qemu-bridge-helper | head -n 1 | sed 's/.*default=\([^)]*\)).*/\1/')
+CONF=$(strings "$HELPER" | grep /bridge.conf | head -1)
+SUDO=""; [ "$(id -u)" = 0 ] || SUDO=sudo
+$SUDO bash "$QNX_HOST/../../common/mkqnximage/qemu/net.sh" "$HELPER" "$CONF" nat
+# On WSL, net.sh's own dnsmasq clashes with WSL's DNS on port 53; DHCP is all
+# the VM needs, so run dnsmasq with DNS switched off (--port=0).
+if ! pgrep -f 'dnsmasq.*interface=br0' > /dev/null; then
+    $SUDO dnsmasq --port=0 --interface=br0 --bind-interfaces \
+        --dhcp-range=172.31.1.2,172.31.1.254 --dhcp-leasefile=/tmp/nadi-dnsmasq.leases
+fi
+echo "   network: $(ip -4 addr show br0 2>/dev/null | grep -o 'inet [0-9./]*' || echo 'br0 missing')"
 mkqnximage --run=-h || true
 IP=$(mkqnximage --getip)
 echo "   VM is up at $IP"

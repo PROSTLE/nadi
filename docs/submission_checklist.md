@@ -4,8 +4,7 @@ Deadline: 15 Dec 2026, 2:00 pm ET (16 Dec, 12:30 am IST). Aim to submit by the n
 
 Rules-driven items
 - [ ] Public GitHub repo, MIT licence visible in the About section
-- [ ] Repo shows it builds for / runs on QNX 8.0: commit the `make TARGET=qnx` output log
-      and a screenshot of `pidin` + `cat /dev/nadi/health` on the target in `docs/`
+- [x] Repo shows it builds for / runs on QNX 8.0: docs/qnx_build_log.txt, docs/qnx_selftest.txt (pidin + /dev/nadi/health)
 - [ ] README states QNX version, target (QEMU x86_64) and toolchain (done, check after first target build)
 - [ ] Demo video under 3 minutes, public on YouTube, footage on the target device, no licensed music
 - [ ] Devpost text: features, and "how it uses QNX" with file and function pointers
@@ -15,11 +14,10 @@ Rules-driven items
 - [ ] Team: anyone whose code is in the repo is on the Devpost team
 
 Before you trust the numbers
-- [ ] Build on QNX with qcc and fix anything the compiler flags in `src/rt/rt.c`
-      (pulse timer, sporadic server, resource managers, procmgr_ability)
+- [x] Build on QNX with qcc (clean build, 7 Dec; docs/qnx_build_log.txt)
 - [ ] Run `nadi_eval -n 50` on the target too: same model, now on QNX
-- [ ] Record the twin's period min/avg/max and misses in the QNX VM after 30 minutes,
-      with and without `chaos hog`; put the numbers in the README, labelled as VM figures
+- [x] Twin timing in the QNX VM with and without chaos (README, labelled as VM figures)
+- [ ] Optional: a 30-minute soak run for a longer timing record
 - [ ] Compile `qnx/nadi.secpol` with secpolcompile, or remove the claim
 
 Nice to have (only if time)

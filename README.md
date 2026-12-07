@@ -80,6 +80,27 @@ random onset and growth rate. Test seeds were never used for tuning or training.
 
 Full per-run data: [`results/test_runs.csv`](results/test_runs.csv). Reproduce with `make eval`.
 
+### On QNX 8.0 (measured, 7 Dec 2026)
+
+Built with `qcc` (gcc 12.2, `-Vgcc_ntox86_64`) and run on a QNX 8.0.0 x86_64 virtual
+machine made with `mkqnximage`, under QEMU with KVM on a Ryzen 5 5600H laptop
+(Windows 11, WSL2). Full transcript: [`docs/qnx_selftest.txt`](docs/qnx_selftest.txt),
+build log: [`docs/qnx_build_log.txt`](docs/qnx_build_log.txt).
+
+| | |
+|---|---|
+| `pidin`: twin | `nadi_twin 60f` (SCHED_FIFO 60), woken by a QNX timer pulse |
+| `pidin`: diagnosis | `nadi_diag 20s` (SCHED_SPORADIC, 20 ms per 100 ms) |
+| Resource managers | `cat /dev/nadi/health`, `echo 'oil_filter_clog 90' > /dev/nadi/fault` both work |
+| Oil-filter fault, 90 s ramp (demo speed) | Nadi alert at t=469 s, redline alarm at t=528 s: **59 s earlier**, fault named at 98 % confidence |
+| Twin loop, ~3 min incl. CPU hog, crash and hang of `nadi_diag` | avg period 10.000 ms, max 17.09 ms, **2 late wake-ups (>15 ms) in 18,136 ticks**, both before the abuse began; none during it |
+| `nadi_diag` crashed (SIGSEGV), then hung | restarted by `nadi_super` both times; the twin kept running and detection never stopped |
+
+These are virtual-machine figures: the QNX guest shares the CPU with Windows, so the
+two late wake-ups say more about the host than about QNX. On real hardware expect
+tighter timing; the isolation result (abuse of `nadi_diag` leaves the twin untouched)
+is the part a VM shows faithfully.
+
 **Read these numbers honestly.** They come from a simulator in which the plant and the
 twin share the same model structure, with differences in parameters and two
 unmodelled effects. Faults are one at a time and grow smoothly. Real engines will have

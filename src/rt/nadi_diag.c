@@ -19,6 +19,7 @@
 #include "../core/diag.h"
 #include "nadi_shm.h"
 #include "rt.h"
+#include <sched.h>          /* SCHED_SPORADIC */
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>

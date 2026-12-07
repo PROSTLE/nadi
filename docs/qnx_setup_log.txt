@@ -1,0 +1,146 @@
+== Nadi QNX setup  2026-12-07T20:37:37Z
+
+== 1/4 QNX SDP 8.0 already installed at /root/qnx800
+QNX_HOST=/root/qnx800/host/linux/x86_64
+qcc: cc: targets available in /root/qnx800/host/linux/x86_64/etc/qcc: 	12.2.0,gcc_ntox86_64	(default) 	12.2.0,gcc_ntoaarch64le_cxx 
+
+== 2/4 build Nadi with qcc for x86_64 QNX
+make: Entering directory '/mnt/c/Lang/Hek/nadi'
+make: Nothing to be done for 'all'.
+make: Leaving directory '/mnt/c/Lang/Hek/nadi'
+/mnt/c/Lang/Hek/nadi/build-qnx-x86_64/nadi_twin: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=cfb59b5d15dce73f8b0b3fb98f513d16, with debug_info, not stripped
+
+== 3/4 QNX 8.0 virtual machine + deploy + start
+== 1/5 build Nadi for QNX x86_64
+make: Entering directory '/mnt/c/Lang/Hek/nadi'
+make: Nothing to be done for 'all'.
+make: Leaving directory '/mnt/c/Lang/Hek/nadi'
+== 2/5 QNX 8.0 virtual machine
+   KVM available: the VM runs on the real CPU
+your 131072x1 screen size is bogus. expect trouble
+
+dnsmasq: failed to create listening socket for 10.255.255.254: Address already in use
+   network: inet 172.31.1.1/24
+your 131072x1 screen size is bogus. expect trouble
+QEMU Command: qemu-system-x86_64 -smp 2 --enable-kvm --cpu host -m 1G -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 -netdev bridge,br=br0,id=net0 -device virtio-net-pci,netdev=net0,mac=52:54:00:e3:e4:97 -pidfile output/qemu.pid -nographic -kernel output/ifs.bin -serial file:output/qemu.out -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 -nographic
+   VM is up at 172.31.1.42
+== 3/5 deploy
+== 4/5 start Nadi on QNX
+nadi_twin: health at /dev/nadi/health
+nadi_twin: SCHED_FIFO priority 60 (granted), timer=QNX pulse
+nadi_diag: SCHED_SPORADIC priority 20 (no sporadic server on this OS)
+nadi_engine: fault injection at /dev/nadi/fault
+nadi_engine: running (seed 42, warp 8x until t=430 s)
+nadi_bridge: dashboard on port 8080 (web dir web)
+nadi_super: Nadi is up. Dashboard: http://<this-machine>:8080/
+  606230   1 ./bin/nadi_super              40f NANOSLEEP                                  
+  618519   1 ./bin/nadi_twin               60f RECEIVE        2                           
+  618519   2 ./bin/nadi_twin               60f RECEIVE        1                           
+  618520   1 ./bin/nadi_diag               20s RECEIVE        1                           
+  618521   1 ./bin/nadi_engine             55f RECEIVE        2                           
+  618521   2 ./bin/nadi_engine             55f RECEIVE        1                           
+  618522   1 ./bin/nadi_bridge             10f REPLY          163853                      
+  618522   2 ./bin/nadi_bridge             10f NANOSLEEP                                  
+== 5/5 dashboard tunnel -> http://localhost:8080/
+
+Nadi is running on QNX 8.0. Open http://localhost:8080/
+On the target:  ssh root@172.31.1.42   then   cat /dev/nadi/health
+                echo 'oil_filter_clog 90' > /dev/nadi/fault
+
+== 4/4 self-test on QNX (about 3 minutes)
+Nadi on QNX 8.0 (QEMU x86_64 VM, KVM), 2026-12-07T20:37:58Z
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+     pid tid name               prio STATE          Blocked                     
+  618519   1 nadi_twin           60f RECEIVE        2                           
+  618519   2 nadi_twin           60f RECEIVE        1                           
+  606230   1 ./bin/nadi_super              40f NANOSLEEP                                  
+  618519   1 ./bin/nadi_twin               60f RECEIVE        2                           
+  618519   2 ./bin/nadi_twin               60f RECEIVE        1                           
+  618520   1 ./bin/nadi_diag               20s RECEIVE        1                           
+  618521   1 ./bin/nadi_engine             55f RECEIVE        2                           
+  618521   2 ./bin/nadi_engine             55f RECEIVE        1                           
+  618522   1 ./bin/nadi_bridge             10f REPLY          163853                      
+  618522   2 ./bin/nadi_bridge             10f NANOSLEEP                                  
+== healthy
+t=451.1 level=NOMINAL score=0.00 calib=100%
+alert_t=-1.0 alert_ch=- redline_t=-1.0
+diagnosis=- confidence=0.00 time_to_limit_s=-1 (-)
+twin_period_us min=2708.2 avg=10000.0 max=17089.9 misses=2 loops=7509 policy=SCHED_FIFO/60 timer=pulse
+rpm   meas=  5000.98 twin=  4988.67 z=  0.29
+map   meas=    87.05 twin=    87.17 z= -0.06
+egt   meas=   795.37 twin=   795.70 z= -0.04
+cht   meas=    82.87 twin=    82.79 z=  0.04
+oilt  meas=    96.90 twin=    97.06 z= -0.11
+oilp  meas=   400.93 twin=   400.28 z=  0.08
+ff    meas=    19.31 twin=    19.21 z=  0.24
+vib   meas=     0.81 twin=     0.80 z=  0.06
+== 35 s into oil-filter fault
+t=487.1 level=ALERT score=9.73 calib=100%
+alert_t=469.1 alert_ch=oilp redline_t=-1.0
+diagnosis=oil_filter_clog confidence=0.98 time_to_limit_s=123 (oilp)
+twin_period_us min=2708.2 avg=9999.9 max=17089.9 misses=2 loops=11157 policy=SCHED_FIFO/60 timer=pulse
+rpm   meas=  5002.85 twin=  4988.88 z=  0.33
+map   meas=    87.20 twin=    87.17 z=  0.02
+egt   meas=   795.16 twin=   795.70 z= -0.07
+cht   meas=    81.98 twin=    81.99 z= -0.01
+oilt  meas=    96.85 twin=    96.66 z=  0.13
+oilp  meas=   309.98 twin=   400.86 z=-11.14
+ff    meas=    19.26 twin=    19.21 z=  0.13
+vib   meas=     0.80 twin=     0.80 z= -0.07
+chaos hog sent to nadi_diag
+== after 15 s CPU hog in nadi_diag (SCHED_SPORADIC)
+t=505.1 level=ALERT score=28.17 calib=100%
+alert_t=469.1 alert_ch=oilp redline_t=-1.0
+diagnosis=oil_filter_clog confidence=0.98 time_to_limit_s=81 (oilp)
+twin_period_us min=2708.2 avg=9999.9 max=17089.9 misses=2 loops=12956 policy=SCHED_FIFO/60 timer=pulse
+rpm   meas=  5002.70 twin=  4988.88 z=  0.32
+map   meas=    87.26 twin=    87.17 z=  0.05
+egt   meas=   794.94 twin=   795.70 z= -0.09
+cht   meas=    81.65 twin=    81.68 z= -0.01
+oilt  meas=    97.32 twin=    96.47 z=  0.56
+oilp  meas=   243.26 twin=   401.17 z=-19.35
+ff    meas=    19.23 twin=    19.21 z=  0.06
+vib   meas=     0.80 twin=     0.80 z= -0.05
+  618520   1 ./bin/nadi_diag               20s RECEIVE        1                           
+chaos crash sent to nadi_diag
+chaos hang sent to nadi_diag
+== after crash + hang
+t=516 s  level=ALERT  score=44.92  learning=100%
+Nadi alert: yes   redline alarm: no
+  alert at t=469 s on oilp
+diagnosis: Oil filter clogging (98%)
+twin loop: SCHED_FIFO prio 60, period 2708.2/10000.0/17089.9 us (min/avg/max), misses 2 of 13993
+  nadi_engine  pid 618521  restarts 0 
+  nadi_twin    pid 618519  restarts 0 
+  nadi_diag    pid 1044500 restarts 2 hung: heartbeat lost, killed
+  nadi_bridge  pid 618522  restarts 0 
+== end
+t=557.1 level=ALERT score=143.88 calib=100%
+alert_t=469.1 alert_ch=oilp redline_t=528.1
+diagnosis=oil_filter_clog confidence=0.98 time_to_limit_s=525 (oilt)
+twin_period_us min=2708.2 avg=10000.0 max=17089.9 misses=2 loops=18136 policy=SCHED_FIFO/60 timer=pulse
+rpm   meas=  5002.73 twin=  4988.88 z=  0.33
+map   meas=    87.02 twin=    87.17 z= -0.08
+egt   meas=   795.60 twin=   795.70 z= -0.01
+cht   meas=    81.00 twin=    81.02 z= -0.01
+oilt  meas=   100.11 twin=    95.98 z=  2.74
+oilp  meas=    78.97 twin=   401.99 z=-39.58
+ff    meas=    19.21 twin=    19.21 z=  0.01
+vib   meas=     0.81 twin=     0.80 z=  0.11
+nadi_twin: health at /dev/nadi/health
+nadi_twin: SCHED_FIFO priority 60 (granted), timer=QNX pulse
+nadi_diag: SCHED_SPORADIC priority 20 (no sporadic server on this OS)
+nadi_engine: fault injection at /dev/nadi/fault
+nadi_engine: running (seed 42, warp 8x until t=430 s)
+nadi_bridge: dashboard on port 8080 (web dir web)
+nadi_super: Nadi is up. Dashboard: http://<this-machine>:8080/
+nadi_diag: chaos: spinning the CPU for 15 s
+nadi_diag: chaos: crashing on purpose
+nadi_super: restarted nadi_diag (killed by signal 11)
+nadi_diag: SCHED_SPORADIC priority 20 (no sporadic server on this OS)
+nadi_diag: chaos: hanging (no heartbeat)
+nadi_super: nadi_diag missed its heartbeat for 3 s, killing it
+nadi_super: restarted nadi_diag (hung: heartbeat lost, killed)
+nadi_diag: SCHED_SPORADIC priority 20 (no sporadic server on this OS)
+
+DONE. Dashboard: http://localhost:8080/   Results: docs/qnx_selftest.txt
