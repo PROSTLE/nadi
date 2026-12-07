@@ -136,6 +136,66 @@ export function stopRecording() {
   a.click();
 }
 
+// ------------------------------------------------------------- trace --
+// Scheduler trace: polled from /api/trace while live; in replay mode a recorded
+// QNX trace (data/trace_sample.json) is looped so the view is never empty.
+export const trace = { ev: [], head: 0, source: "none", lastPoll: 0 };
+const TRACE_KEEP_MS = 6000;
+let traceOffset = null;      // client ms = target ms + offset (min-tracked: network delay only adds)
+function addTraceEvents(list, nowMs) {
+  for (const e of list) trace.ev.push({ who: e[0], prio: e[1], kind: e[2], t0: nowMs + e[3] / 1000, dur: e[4] / 1000, aux: e[5] });
+  finishTrace(nowMs);
+}
+function addTraceAbs(list, offset, nowMs) {
+  for (const e of list) trace.ev.push({ who: e[0], prio: e[1], kind: e[2], t0: e[3] / 1000 + offset, dur: e[4] / 1000, aux: e[5] });
+  finishTrace(nowMs);
+}
+function finishTrace(nowMs) {
+  const cut = nowMs - TRACE_KEEP_MS;
+  let i = 0; while (i < trace.ev.length && trace.ev[i].t0 < cut) i++;
+  if (i) trace.ev.splice(0, i);
+}
+async function pollTrace() {
+  if (store.mode === "live") {
+    try {
+      const r = await fetch(`/api/trace?since=${trace.head}`, { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        const now = performance.now();
+        if (d.head < trace.head) { trace.ev = []; traceOffset = null; }
+        trace.head = d.head; trace.source = "live";
+        const off = now - d.now_us / 1000;
+        traceOffset = traceOffset == null ? off : Math.min(traceOffset + 0.05, off);
+        addTraceAbs(d.ev, traceOffset, now);
+      }
+    } catch (e) { /* bridge restarting */ }
+  } else if (store.mode === "replay") {
+    if (!sample) {
+      sample = await fetch("data/trace_sample.json").then(r => r.ok ? r.json() : null).catch(() => null);
+      if (!sample) { sample = { ev: [] }; }
+      sampleT0 = performance.now();
+    }
+    if (sample.ev.length) {
+      // loop the recording: events carry start times relative to the end of the recording
+      const span = sample.span_us / 1000, now = performance.now();
+      const loopStart = sampleT0 + Math.floor((now - sampleT0) / span) * span;
+      const prev = trace.lastPoll || now;
+      const out = [];
+      for (const e of sample.ev) {
+        for (const base of [loopStart - span, loopStart]) {
+          const t = base + span + e[3] / 1000;     // e[3] is negative, relative to recording end
+          if (t > prev && t <= now) out.push([e[0], e[1], e[2], (t - now) * 1000, e[4], e[5]]);
+        }
+      }
+      trace.source = "recorded on QNX 8.0";
+      addTraceEvents(out, now);
+    }
+  }
+  trace.lastPoll = performance.now();
+}
+let sample = null, sampleT0 = 0;
+setInterval(pollTrace, 200);
+
 export async function connect() {
   const params = new URLSearchParams(location.search);
   if (params.get("replay")) return startReplay(params.get("replay"));

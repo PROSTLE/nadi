@@ -1,0 +1,14 @@
+
+Nadi evaluation: 500 missions (seeds 20001..20500), 30 min each
+Healthy missions: 500, false ALERTs: 6
+Fault missions with an ALERT before the fault began: 0
+
+fault                      runs     Nadi  redline only Nadi  median lead diag@alert diag@+30s
+oil_filter_clog               0        0        0         0        nan s      0/0        0/0  
+turbo_degradation             0        0        0         0        nan s      0/0        0/0  
+wastegate_stuck               0        0        0         0        nan s      0/0        0/0  
+induction_leak                0        0        0         0        nan s      0/0        0/0  
+ignition_misfire              0        0        0         0        nan s      0/0        0/0  
+coolant_loss                  0        0        0         0        nan s      0/0        0/0  
+egt_sensor_drift              0        0        0         0        nan s      0/0        0/0  
+EGT sensor drift missions where the redline baseline raised a (false) engine alarm: 0/0

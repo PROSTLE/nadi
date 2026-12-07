@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nadi · engine twin command centre</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b0e12' stroke='%239fb3c8' stroke-width='2'/%3E%3Cpath d='M5 17h6l3-7 4 13 3-6h6' fill='none' stroke='%23e6ebf0' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>Nadi · engine twin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2304070B'/%3E%3Cpath d='M4 17h6l3-8 5 14 3-6h7' fill='none' stroke='%233ED6F0' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/jetbrains-mono-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
@@ -12,159 +14,143 @@
 </head>
 <body>
 <header id="top">
-  <div class="brand">
-    <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#9fb3c8" stroke-width="2"/><path d="M5 17h6l3-7 4 13 3-6h6" fill="none" stroke="#e6ebf0" stroke-width="2.4" stroke-linejoin="round"/></svg>
-    <div><b>NADI</b><small>engine health twin · QNX 8.0</small></div>
-  </div>
+  <div class="brand"><b>NADI</b><small id="flightId">engine twin · QNX 8.0</small></div>
   <nav id="tabs">
-    <button data-view="command" class="on">Command <kbd>1</kbd></button>
-    <button data-view="engine">Engine <kbd>2</kbd></button>
-    <button data-view="twin">Twin <kbd>3</kbd></button>
-    <button data-view="learn">Learning <kbd>4</kbd></button>
-    <button data-view="qnx">QNX runtime <kbd>5</kbd></button>
+    <button data-view="command" class="on">COMMAND <kbd>1</kbd></button>
+    <button data-view="engine">ENGINE <kbd>2</kbd></button>
+    <button data-view="twin">TWIN <kbd>3</kbd></button>
+    <button data-view="learn">LEARNING <kbd>4</kbd></button>
+    <button data-view="qnx">QNX RUNTIME <kbd>5</kbd></button>
   </nav>
   <div class="status">
-    <span class="chip mono" id="clock">T+00:00</span>
-    <span class="pill" id="lvl">—</span>
-    <span class="chip" id="mode">connecting</span>
-    <span class="chip qnx" id="os">—</span>
-    <button class="btn rec" id="recBtn" title="Record this session to a replay file">● Rec</button>
-    <button class="btn primary" id="demoBtn" title="Guided demo (D)">▶ Guided demo</button>
+    <div id="clock">T+00:00<small>&nbsp;</small></div>
+    <span class="chip" id="lvl">—</span>
+    <span class="chip live" id="linkChip">CONNECTING</span>
+    <button class="btn" id="recBtn" title="Record this session to a replay file">● REC</button>
+    <button class="btn primary" id="demoBtn" title="Guided demo (D)">▶ GUIDED DEMO</button>
   </div>
 </header>
 
 <main>
-  <!-- ======================================================== COMMAND -->
+  <!-- ========================================================== COMMAND -->
   <section class="view on" id="v-command">
     <div class="stage" id="s-flight"></div>
-    <div class="lead" id="lead"><b id="leadV">—</b><span id="leadT">warning before the redline alarm</span></div>
     <div class="panel" id="p-health">
-      <h3>Engine health <small id="hsub">digital twin vs. sensors</small></h3>
-      <div class="hero">
-        <svg class="ring" viewBox="0 0 100 100" id="ring">
-          <circle cx="50" cy="50" r="42" fill="none" stroke="#1e252d" stroke-width="8"/>
-          <circle id="ringArc" cx="50" cy="50" r="42" fill="none" stroke="#9fb3c8" stroke-width="8" stroke-linecap="round"
-                  stroke-dasharray="264" stroke-dashoffset="264" transform="rotate(-90 50 50)"/>
-          <text id="ringTxt" x="50" y="55" text-anchor="middle" fill="#e6ebf0" font-family="Consolas,monospace" font-size="18" font-weight="700">—</text>
-        </svg>
-        <div><div class="lvl" id="hLevel">Connecting</div><div class="what" id="hWhat">Waiting for engine data</div></div>
-      </div>
+      <h3>Engine health <small id="hsub">twin vs sensors</small></h3>
+      <div id="hWord">—</div>
+      <div id="hWhat">Waiting for engine data</div>
+      <div class="evbar"><i id="evFill"></i><b></b></div>
+      <div class="evlab"><span id="evL">EVIDENCE 0</span><span>ALERT THRESHOLD</span><span>×2</span></div>
       <div class="kv">
-        <span>Worst deviation</span><span id="kWorst">—</span>
+        <span>Likely cause</span><span id="kCause">—</span>
+        <span>Check</span><span id="kCheck">—</span>
         <span>Time to limit</span><span id="kTtl">—</span>
-        <span>Flight phase</span><span id="kPhase">—</span>
-        <span>Altitude · airspeed</span><span id="kAlt">—</span>
-      </div>
-      <div class="diagbox" id="diagbox">
-        <small>Likely cause</small>
-        <div class="name" id="dName">none</div>
-        <div class="bar"><i id="dBar"></i></div>
-        <small id="dSub">The classifier runs only once the twin flags a deviation.</small>
+        <span>Flight</span><span id="kPhase">—</span>
       </div>
     </div>
-    <div class="panel" id="p-channels"><h3>Sensors <small>measured · <span style="color:var(--twin)">twin</span></small></h3><div class="tiles" id="tiles"></div></div>
+    <div class="panel hide-in-demo" id="p-cam">
+      <span class="seg" id="camSeg"><button data-c="chase" class="on">Chase</button><button data-c="side">Side</button><button data-c="orbit">Orbit</button></span>
+    </div>
+    <div class="panel" id="p-instr">
+      <h3>Instruments <small>white = measured · magenta = twin</small></h3>
+      <div id="tapes"></div>
+    </div>
+    <div class="panel" id="p-lead">
+      <h3>Early warning <small>vs redline alarm</small></h3>
+      <div id="leadV" class="mono">—</div>
+      <div id="leadT">No deviation from the twin</div>
+    </div>
     <div class="panel" id="p-events"><h3>Event log <small id="evCount"></small></h3><ul id="events" class="scroll"></ul></div>
-    <div class="panel" id="p-faults">
-      <h3>Inject a fault <small>ramp <span class="seg" id="rampSeg"><button data-r="90">fast</button><button data-r="240" class="on">slow</button></span></small></h3>
+    <div class="panel hide-in-demo" id="p-faults">
+      <h3>Fault injection <small><span class="seg" id="rampSeg"><button data-r="90">fast</button><button data-r="240" class="on">slow</button></span></small></h3>
       <div class="faults" id="faults"></div>
-      <div class="row"><button class="btn small" id="repairBtn">Repair engine</button><button class="btn small" id="newFlightBtn">New flight</button></div>
+      <div class="row"><button class="btn small" id="repairBtn">Repair</button><button class="btn small" id="newFlightBtn">New flight</button></div>
     </div>
-    <div class="panel" id="p-timeline"><canvas id="timeline"></canvas></div>
+    <div class="panel" id="p-timeline"><h3>Flight timeline <small id="tlSub"></small></h3><canvas id="timeline"></canvas></div>
   </section>
 
-  <!-- ========================================================= ENGINE -->
+  <!-- =========================================================== ENGINE -->
   <section class="view" id="v-engine">
     <div class="stage" id="s-engine"></div>
     <div class="panel" id="p-part">
       <h3>Inspector <small>click any part</small></h3>
-      <div class="title" id="partName">Rotax 914-class flat-four</div>
-      <p id="partInfo">Turbocharged, 4 cylinders, liquid-cooled heads, dry-sump oil, 2.43:1 propeller gearbox. Every colour, flow and speed here is driven by the live sensor stream.</p>
-      <div class="kv" id="partKv"></div>
+      <div id="partName">ROTAX 914-CLASS</div>
+      <p id="partInfo">Turbocharged flat-four, liquid-cooled heads, dry-sump oil, 2.43:1 propeller gearbox. Every colour, flow and speed here is driven by the live sensor stream.</p>
+      <div id="partKv"></div>
     </div>
     <div class="panel" id="p-enginectl">
-      <h3>View</h3>
+      <h3>View <small>keys X · E</small></h3>
       <div class="toggles" id="engToggles">
-        <button data-t="xray">X-ray (pistons, combustion)</button>
+        <button data-t="xray">X-ray</button>
         <button data-t="explode">Exploded</button>
         <button data-t="labels" class="on">Sensor tags</button>
         <button data-t="spin">Turntable</button>
       </div>
-      <div class="legend">
-        <span><i style="background:#ffb347"></i>Oil</span><span><i style="background:#58b6ff"></i>Coolant</span>
-        <span><i style="background:#ff6a2a"></i>Exhaust gas</span><span><i style="background:#7fd0ff"></i>Fuel</span>
-        <span><i style="background:#ef5b4c"></i>Suspect part</span><span><i style="background:#9fb3c8"></i>Sensor</span>
-      </div>
     </div>
-    <div class="panel scroll" id="p-parts"><h3>Parts</h3><div class="partlist" id="partList"></div></div>
+    <div class="panel scroll" id="p-parts"><h3>Parts <small>17</small></h3><div class="partlist" id="partList"></div></div>
+    <div class="panel" id="p-legend"><h3>Legend</h3>
+      <div class="legend"><span><i style="background:#ffb347"></i>Oil</span><span><i style="background:#58b6ff"></i>Coolant</span>
+        <span><i style="background:#ff6a2a"></i>Exhaust</span><span><i style="background:#7fd0ff"></i>Fuel</span>
+        <span><i style="background:#FF4B4B"></i>Suspect</span><span><i style="background:#3ED6F0"></i>Sensor</span></div>
+    </div>
   </section>
 
-  <!-- =========================================================== TWIN -->
+  <!-- ============================================================= TWIN -->
   <section class="view" id="v-twin">
-    <div class="grid" id="twinGrid"></div>
-    <div class="surf">
-      <div class="stage" id="s-surface"></div>
-      <div class="cap">
-        <h3>Residual surface · last 2 minutes</h3>
-        <p>Height = how far each sensor sits from the twin, in units of its tolerance (σ). Flat and grey is healthy. A ridge that grows on one or two channels is a fault taking shape, long before any sensor reaches its redline.</p>
-        <div class="key"><span><i style="background:#e6ebf0"></i>measured</span><span><i style="background:#6e8fb3"></i>twin prediction ± 3σ</span><span><i style="background:#ef5b4c"></i>redline</span></div>
-      </div>
+    <div class="panel" id="p-rank"><h3>Anomaly ranking <small>horizon bands · last 4 min · sorted by evidence</small></h3><div id="rank"></div></div>
+    <div class="panel" id="p-focus">
+      <h3><span id="focusTitle">Focus</span> <small><span class="legend-line"><span><i style="background:#E9EFF5"></i>measured</span><span><i style="background:#E255D4"></i>twin ± 3σ</span><span><i style="background:#FF4B4B"></i>redline / anomaly</span></span></small></h3>
+      <canvas id="focus"></canvas>
     </div>
+    <div class="panel" id="p-radar"><h3>Residual fingerprint <small>now vs learned signature</small></h3><canvas id="radar"></canvas></div>
+    <div class="panel" id="p-surf"><h3>Residual terrain · 3D <small>channel × time × |z|</small></h3><div class="stage" id="s-surface"></div></div>
   </section>
 
-  <!-- ========================================================== LEARN -->
+  <!-- ========================================================== LEARNING -->
   <section class="view" id="v-learn">
-    <div class="main3d">
-      <div class="switch seg" id="learnSeg"><button data-m="emb" class="on">Fault embedding (3D)</button><button data-m="sky">350-mission test skyline</button></div>
+    <div class="panel" id="p-emb">
+      <h3>Fault space · 3D <small id="embSub">PCA of training samples</small></h3>
       <div class="stage on" id="s-emb"></div>
       <div class="stage" id="s-sky"></div>
-      <div class="panel explain hide-in-demo" id="learnExplain"></div>
+      <div id="embNote" class="hide-in-demo"></div>
+      <span class="seg" id="learnSeg"><button data-m="emb" class="on">Embedding</button><button data-m="sky">Mission skyline</button></span>
     </div>
-    <div class="side">
-      <div class="card">
-        <h3>Diagnosis model <small>softmax · 16 features → 7 faults</small></h3>
-        <div class="stats">
-          <div><b id="mAcc">—</b><span>hold-out accuracy</span></div>
-          <div><b id="mN">—</b><span>training samples</span></div>
-          <div><b id="mEp">—</b><span>epochs</span></div>
-        </div>
-      </div>
-      <div class="card"><h3>Training curves <small><span style="color:#e6ebf0">train</span> · <span style="color:#6e8fb3">validation</span></small></h3><canvas id="cLoss" height="150"></canvas></div>
-      <div class="card"><h3>Live class probabilities <small id="pState">idle</small></h3><div class="probs" id="probs"></div></div>
-      <div class="card"><h3>Confusion matrix <small>hold-out set</small></h3><canvas id="cConf" height="230"></canvas></div>
-      <div class="card"><h3>Learned weights <small>what each fault looks like</small></h3><canvas id="cW" height="200"></canvas></div>
+    <div class="panel" id="p-why"><h3>Why this diagnosis <small id="whySub">feature × weight</small></h3><canvas id="why"></canvas></div>
+    <div class="panel" id="p-model">
+      <h3>Model <small>softmax · 16 → 7</small></h3>
+      <div class="stats"><div><b id="mAcc">—</b><span>hold-out acc.</span></div><div><b id="mN">—</b><span>samples</span></div><div><b id="mEp">—</b><span>epochs</span></div></div>
+      <canvas id="cLoss"></canvas>
     </div>
+    <div class="panel" id="p-prob"><h3>Live class probability <small id="pState">idle</small></h3><div class="probs" id="probs"></div></div>
+    <div class="panel" id="p-conf"><h3>Confusion <small>hold-out · rows = true</small></h3><canvas id="cConf"></canvas></div>
+    <div class="panel" id="p-camp"><h3><span id="campTitle">Test campaign</span> <small id="campSub">lead time over the redline alarm</small></h3><canvas id="camp"></canvas></div>
   </section>
 
-  <!-- ============================================================ QNX -->
+  <!-- ============================================================== QNX -->
   <section class="view" id="v-qnx">
-    <div class="stage" id="s-qnx"></div>
-    <div class="panel" id="p-rt">
-      <h3>Twin loop timing <small id="rtPol">—</small></h3>
-      <div class="big" id="rtAvg">—</div><small>average period (target 10.000 ms)</small>
-      <div class="kv">
-        <span>Loops run</span><span id="rtLoops">—</span>
-        <span>Late cycles</span><span id="rtMiss">—</span>
-        <span>Period min · max</span><span id="rtMinMax">—</span>
-        <span>Compute per cycle</span><span id="rtExec">—</span>
-        <span>Wake-up source</span><span id="rtTimer">—</span>
-      </div>
+    <div class="panel" id="p-trace">
+      <h3>Live scheduler trace <small><span id="traceSub">recorded by every process into shared memory</span> &nbsp; <span class="seg" id="winSeg"><button data-w="200">200 ms</button><button data-w="1000" class="on">1 s</button><button data-w="4000">4 s</button></span></small></h3>
+      <canvas id="trace"></canvas>
     </div>
-    <div class="panel" id="p-jitter"><h3>Jitter histogram <small>|period − 10 ms|, 25 µs bins</small></h3><canvas id="cJit" height="120" style="width:100%"></canvas></div>
-    <div class="panel" id="p-procs"><h3>Processes <small>supervised by nadi_super</small></h3><table class="procs"><thead><tr><th>Process</th><th>PID</th><th>Restarts</th><th>Last reason</th></tr></thead><tbody id="procRows"></tbody></table></div>
-    <div class="panel" id="p-chaos">
-      <h3>Chaos tests <small>the twin must not miss a beat</small></h3>
-      <div class="chaosbtns">
-        <button class="btn danger" data-c="hog">Make diagnosis hog the CPU<small>SCHED_SPORADIC caps it at 20 ms per 100 ms; the FIFO-60 twin keeps its 10 ms period.</small></button>
-        <button class="btn danger" data-c="hang">Hang diagnosis<small>The supervisor sees the heartbeat stop and restarts it.</small></button>
-        <button class="btn danger" data-c="crash">Crash diagnosis<small>posix_spawn restart; health keeps flowing from the twin meanwhile.</small></button>
-      </div>
+    <div class="panel" id="p-scope">
+      <h3>Twin period · oscilloscope <small>every 10 ms cycle</small></h3>
+      <div class="bigline"><div><b id="rtAvg">—</b><span>average period</span></div><div><b id="rtJit">—</b><span>worst jitter (window)</span></div><div><b id="rtMiss">—</b><span>late cycles</span></div><div><b id="rtExec">—</b><span>compute / cycle</span></div></div>
+      <canvas id="scope"></canvas>
+    </div>
+    <div class="panel" id="p-resp"><h3>Jitter histogram <small id="respSub">|period − 10 ms| · log scale</small></h3><canvas id="resp"></canvas></div>
+    <div class="panel" id="p-procs">
+      <h3>Processes & chaos <small>supervised by nadi_super</small></h3>
+      <table class="procs"><thead><tr><th>Process</th><th>Policy</th><th>PID</th><th>Restarts</th></tr></thead><tbody id="procRows"></tbody></table>
+      <div class="chaosrow"><button class="btn danger small" data-c="hog">CPU hog</button><button class="btn danger small" data-c="hang">Hang</button><button class="btn danger small" data-c="crash">Crash</button></div>
+      <div id="chaosLog" class="scroll"></div>
     </div>
   </section>
 </main>
 
-<div id="caption"><div class="step"><span id="capStep"></span><span>Esc to exit · → next</span></div><div class="txt" id="capTxt"></div></div>
+<footer id="ann"><span class="lbl">Annunciator</span><span id="annCells" style="display:contents"></span><span class="note">amber &gt; 3σ · red &gt; 6σ · flashing = redline</span></footer>
+<div id="caption"><div class="step"><span id="capStep"></span><span>ESC exit · → next</span></div><div class="txt" id="capTxt"></div></div>
 <div id="toast"></div>
-<div id="offline"><div><h2 style="color:var(--text)">No engine data</h2><p>Start Nadi (<code>scripts/run_local.sh</code>, or the QNX VM with <code>qnx/qemu_demo.sh</code>) and reload, or open a recording with <code>?replay=data/replay.json</code>.</p></div></div>
+<div id="offline"><div><h2 style="color:var(--text);font-family:var(--cond);letter-spacing:.1em">NO ENGINE DATA</h2><p>Start Nadi (<code>scripts/run_local.sh</code>, or the QNX VM with <code>qnx/qemu_demo.sh</code>) and reload, or open a recording with <code>?replay=data/replay.json</code>.</p></div></div>
 
 <script type="module" src="js/app.js"></script>
 </body>

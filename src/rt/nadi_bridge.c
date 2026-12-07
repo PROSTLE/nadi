@@ -6,6 +6,7 @@
  *   GET  /api/state        one JSON snapshot
  *   GET  /api/history      last 10 minutes at 1 Hz (measured, twin, sigma)
  *   GET  /api/stream       Server-Sent Events, 5 per second
+ *   GET  /api/trace?since=N   execution trace of all processes (scheduler view)
  *   POST /api/fault?type=oil_filter_clog&ramp=120   (type=clear to repair)
  *   POST /api/chaos?cmd=hog|hang|crash
  *   POST /api/reset        start a new flight
@@ -309,16 +310,48 @@ static void *client(void *arg)
         const char *h = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n"
                         "Access-Control-Allow-Origin: *\r\nConnection: keep-alive\r\n\r\n";
         send_all(fd, h, strlen(h));
+        int my_prio = rt_current_prio();
         for (;;) {
+            uint64_t t0 = rt_now_ns();
             char *s = snapshot();
             size_t len = strlen(s);
             char *msg = malloc(len + 16);
             int k = snprintf(msg, len + 16, "data: %s\n\n", s);
             ssize_t w = send(fd, msg, k, MSG_NOSIGNAL);
             free(msg); free(s);
+            nadi_trace(g_shm, TR_BRIDGE, my_prio, TRK_RUN, t0, rt_now_ns(), 0);
             if (w <= 0) break;
             usleep(200000);
         }
+    } else if (!strcmp(url, "/api/trace")) {
+        /* Execution trace since event `since`: [who, prio, kind, start_us, dur_us, aux].
+           start_us is on the target's monotonic clock; now_us is that clock at the
+           time of the reply, so a client can map events onto its own clock with one offset. */
+        qparam(q, "since", v, sizeof v);
+        uint64_t head = __atomic_load_n(&g_shm->trace.head, __ATOMIC_ACQUIRE);
+        uint64_t since = strtoull(v, NULL, 10);
+        const uint64_t maxn = 4000;
+        if (since > head || head - since > maxn) since = head > maxn ? head - maxn : 0;
+        uint64_t now = rt_now_ns();
+        size_t cap = 64 + (head - since) * 64;
+        char *out = malloc(cap);
+        size_t n = (size_t)snprintf(out, cap, "{\"head\":%llu,\"now_us\":%llu,\"ev\":[",
+                                    (unsigned long long)head, (unsigned long long)(now / 1000));
+        int first = 1;
+        for (uint64_t i = since; i < head; i++) {
+            const struct nadi_trace_ev *e = &g_shm->trace.ev[i % NADI_TRACE_N];
+            if (__atomic_load_n(&e->seq, __ATOMIC_ACQUIRE) != i + 1) continue;
+            unsigned long long st = e->t0_ns / 1000;
+            long long du = ((long long)e->t1_ns - (long long)e->t0_ns) / 1000;
+            if (du < 0) continue;
+            n += (size_t)snprintf(out + n, cap - n, "%s[%u,%u,%u,%llu,%lld,%u]", first ? "" : ",",
+                                  e->who, e->prio, e->kind, st, du, e->aux);
+            first = 0;
+            if (n + 80 > cap) break;
+        }
+        n += (size_t)snprintf(out + n, cap - n, "]}");
+        reply(fd, 200, "application/json", out, n);
+        free(out);
     } else if (!strcmp(url, "/api/fault")) {
         qparam(q, "type", v, sizeof v);
         qparam(q, "ramp", r, sizeof r);

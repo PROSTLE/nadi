@@ -20,5 +20,6 @@ echo "== start"
 sshpass -p "$PASS" ssh $SSH_OPTS root@"$IP" \
     "cd /data/nadi && (./bin/nadi_super -d web > /tmp/nadi.log 2>&1 &) ; sleep 2; cat /tmp/nadi.log; pidin | grep nadi"
 pkill -f "ssh .*-L 0.0.0.0:8080" 2>/dev/null || true
-sshpass -p "$PASS" ssh $SSH_OPTS -f -N -L 0.0.0.0:8080:127.0.0.1:8080 root@"$IP"
+setsid nohup sshpass -p "$PASS" ssh $SSH_OPTS -o ServerAliveInterval=15 -N -L 0.0.0.0:8080:127.0.0.1:8080 root@"$IP" > /tmp/nadi-tunnel.log 2>&1 < /dev/null &
+sleep 2
 echo "Open http://localhost:8080/"

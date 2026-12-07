@@ -119,6 +119,8 @@ particular reflects distinct simulated signatures, not field accuracy.
 | Message-passing priority inheritance | a low-priority `cat /dev/nadi/health` is served at the reader's priority, never the twin's | `src/rt/rt.c` `rt_dev_start` |
 | `procmgr_ability()` | after start-up the twin and diag lock themselves out of raising priority or attaching paths | `src/rt/rt.c` `rt_drop_abilities` |
 | Microkernel process isolation | crash, hang or CPU-hog the diagnosis from the dashboard: the twin keeps its 10 ms cadence; `nadi_super` restarts the process (heartbeat watchdog for hangs) | `src/rt/nadi_super.c`, `src/rt/nadi_diag.c` |
+| Shared-memory **execution trace** | every process logs each activation (start, end, the priority it actually ran at, from `sched_curpriority`) into a lock-free ring; the dashboard's scheduler view and the chaos campaign are built on it | `src/rt/nadi_shm.h` `nadi_trace`, `src/rt/nadi_bridge.c` `/api/trace` |
+| `_NTO_CHF_FIXED_PRIORITY` | timer channels do not inherit pulse priority. The trace showed that without it, diag's own priority-20 timer pulses lifted a CPU-hogging diag back to 20 after its sporadic budget ran out (97 % of the time at 20 instead of ~20 %) | `src/rt/rt.c` `rt_timer_start` |
 | Security policy | per-process least-privilege types (template, see status in file) | `qnx/nadi.secpol` |
 | Boot integration | health unit starts with the board | `qnx/post_startup.sh.snippet` |
 
@@ -181,25 +183,41 @@ make train     # flies 700 training missions (seeds >= 100000), retrains, rebuil
 
 ## The ground-station dashboard
 
-Open `http://localhost:8080/`. It is a three.js command centre with five views
-(keys 1 to 5); every number, colour and motion in it comes from the live stream
-that `nadi_bridge` serves from QNX shared memory.
+Open `http://localhost:8080/`. A glass-cockpit command centre (three.js, no build step,
+works offline) designed in Figma first: [Nadi — Glass Cockpit UI](https://www.figma.com/design/F7Eq6oFm6M3xUVVKPwAWVY).
+It follows avionics colour conventions: **white = measured, magenta = what the twin expects,
+cyan = live / selected, amber = caution, red = warning**. Every number, colour and motion comes
+from the live stream that `nadi_bridge` serves from QNX shared memory. Keys 1 to 5 switch views.
 
 | View | What it shows |
 |---|---|
-| 1 Command | The drone flying in 3D (altitude, speed, throttle and exhaust glow are live), health ring, likely cause, time to limit, eight sensor tiles (measured vs twin), fault injection, event log, flight timeline with "fault starts / Nadi alert / redline alarm" markers and the lead-time banner |
-| 2 Engine | Procedural 3D model of a turbocharged flat-four: propeller, crank and turbo speeds, head and exhaust temperatures, oil, coolant, exhaust and fuel flows, sensor tags with twin values, suspect part highlighted in red. X-ray (pistons, rods, combustion flashes; a misfire skips cylinder 3), exploded view, click any part |
-| 3 Twin | Each channel against its twin prediction with the ±3σ tolerance band and redline, plus a 3D residual surface of the last two minutes |
-| 4 Learning | The diagnosis model: a 3D PCA view of the training samples with the engine's live residual pattern moving into a fault cloud, training curves, live class probabilities, confusion matrix, learned weights, and a 3D skyline of the 350 test missions |
-| 5 QNX runtime | 3D process graph with message flow, twin-loop timing and jitter histogram, the process table with restarts, and the crash / hang / CPU-hog buttons |
+| 1 Command | The UAV flying the real flight profile: it sits on the runway during run-up, rolls, rotates, retracts its gear and climbs on the live altitude and airspeed, over GPU-generated terrain with clouds. Health panel (evidence vs alert threshold, cause, part to check, time to limit), eight avionics tape instruments (white pointer = measured, magenta bug = twin, tolerance band, redline zone), early-warning timer vs the redline alarm, event log, fault injection, flight timeline |
+| 2 Engine | Procedural 3D turbocharged flat-four: propeller, crank and turbo speeds, head and exhaust heat, oil / coolant / exhaust / fuel flows, sensor tags with twin values, suspect part in red. X-ray (pistons, rods, combustion; a misfire skips cylinder 3), exploded view, click any part |
+| 3 Twin | Anomaly ranking: one horizon band per sensor (last 4 min of deviation, folded in 3σ layers), sorted by accumulated evidence. Focus chart of the selected sensor with the twin's ±3σ prediction band, redline and the first anomaly. Residual fingerprint radar against the learned profile of the diagnosed fault. 3D residual terrain |
+| 4 Learning | 3D fault space (PCA of 74,012 training samples) with the live engine moving into the cluster of its cause; **why this diagnosis**: each feature's weight × value contribution to the winning class; model card with training curves; live class probabilities; confusion matrix; the 1,500-flight test campaign as a strip plot of lead times per fault |
+| 5 QNX runtime | **Live scheduler trace**: every process writes each activation (start, end, the priority it ran at) into a lock-free ring in shared memory; the dashboard draws it as lanes like an RTOS trace viewer. Twin-period oscilloscope, jitter histogram, process table, crash / hang / CPU-hog tests with the twin's measured worst period, and the recorded chaos campaign |
 
-**Guided demo:** press `D` (or the button). It walks through the whole story by
-itself, injects an oil-filter fault, follows the alert across the views and runs
-the chaos tests. `→` skips a step, `Esc` stops.
+The annunciator strip at the bottom lights a sensor amber above 3σ and red above 6σ, and flashes on a redline.
 
-**Without a running Nadi** (for example a static web host), the page plays back
-`web/data/replay.json`, a recorded flight. Record your own with the Rec button.
-The previous single-page dashboard is kept at `/legacy.html`.
+**Guided demo:** press `D`. It starts a new flight on the runway, walks through take-off,
+learning, an oil-filter fault, the alert, the explanation and the chaos tests by itself.
+`→` skips a step, `Esc` stops.
+
+**Without a running Nadi** the page plays back `web/data/replay.json` (a flight recorded on
+the QNX 8.0 VM) and `web/data/trace_sample.json` (a scheduler trace recorded on QNX during a
+CPU-hog test). The previous dashboard is kept at `/legacy.html`.
+
+## Test campaign (datasets in `results/campaign/`)
+
+| Dataset | What | Result |
+|---|---|---|
+| `missions_1000.csv` | 1,000 randomised 30-min missions (seeds 1..1000), 7 faults + healthy | every fault detected (875/875), cause named correctly at the alert in 875/875; where both fired, Nadi was first in 470 of 471 with a median lead of 5.1 min (p25 3.2, p75 7.2) |
+| `healthy_500.csv` | 500 healthy missions (seeds 20001..20500), 250 flight hours | 6 false alerts (1.2 % of flights) |
+| `qnx_chaos.csv` | the twin's 10 ms loop on QNX 8.0 (QEMU VM) while diagnosis is CPU-hogged, hung and crashed, 3 repeats, measured from the shared-memory trace | mean period 10.000 ms in every phase, p99 ≤ 10.7 ms, 0 cycles over 15 ms during any hog / hang / crash; diag restarted after every hang and crash; under the hog, diag ran 2.95 s at priority 20 and 12.05 s at priority 5 (the 20 ms / 100 ms sporadic budget, 19.7 %). Worst single period 14.9 ms during a hog vs 12.2 ms at baseline: in a VM the guest shares the CPU with Windows |
+
+Re-run with `make campaign` (host) and `python3 tools/chaos_campaign.py` (against a running Nadi).
+Turbo wear and boost leaks never trip a redline in these missions: a conventional monitor
+never warns at all, Nadi still finds them.
 
 ## Demo (what the video shows)
 

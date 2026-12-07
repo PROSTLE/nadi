@@ -113,8 +113,10 @@ int main(int argc, char **argv)
            (unsigned long long)seed, warp, warp_until);
     fflush(stdout);
 
+    int my_prio = rt_current_prio();
     while (!g_stop) {
         rt_timer_wait(tm);
+        uint64_t wake = rt_now_ns();
 
         /* commands */
         SHM_READ(g_shm, cmd, &cmd);
@@ -162,6 +164,7 @@ int main(int argc, char **argv)
             g_shm->frame.truth_onset_t = g_onset;
             g_shm->frame.warp = steps;
         });
+        nadi_trace(g_shm, TR_ENGINE, my_prio, TRK_RUN, wake, rt_now_ns(), 0);
     }
     return 0;
 }

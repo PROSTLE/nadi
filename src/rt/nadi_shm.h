@@ -22,7 +22,7 @@
 
 #define NADI_SHM_NAME    "/nadi"
 #define NADI_SHM_MAGIC   0x4E414449u      /* "NADI" */
-#define NADI_SHM_VERSION 3
+#define NADI_SHM_VERSION 4
 
 #define NADI_HIST_BUCKETS 16
 
@@ -91,6 +91,26 @@ struct nadi_sup {
     double   start_wall;
 };
 
+/* ---- execution trace ------------------------------------------------------
+ * Every process appends one event per activation (start and end time on the
+ * monotonic clock, the priority it actually ran at). Multi-writer ring: a slot
+ * is claimed with an atomic increment; `seq` is written last so a reader can
+ * tell a finished event from one being filled. The dashboard draws this as a
+ * scheduler trace, and the chaos campaign computes the twin's timing from it. */
+#define NADI_TRACE_N 8192
+enum { TR_ENGINE = 0, TR_TWIN, TR_DIAG, TR_BRIDGE, TR_SUPER, TR_N };
+enum { TRK_RUN = 0, TRK_HOG = 1, TRK_RESTART = 2 };
+struct nadi_trace_ev {
+    volatile uint64_t seq;            /* index + 1 once complete */
+    uint64_t t0_ns, t1_ns;
+    uint8_t  who, prio, kind, pad;
+    uint32_t aux;
+};
+struct nadi_trace {
+    volatile uint64_t head;
+    struct nadi_trace_ev ev[NADI_TRACE_N];
+};
+
 struct nadi_shm {
     uint32_t magic, version;
     volatile uint32_t frame_lock;   struct nadi_frame    frame;
@@ -100,7 +120,19 @@ struct nadi_shm {
     volatile uint32_t sup_lock;     struct nadi_sup      sup;
     volatile uint64_t diag_heartbeat_ns;
     volatile uint64_t twin_heartbeat_ns;
+    struct nadi_trace trace;
 };
+
+static inline void nadi_trace(struct nadi_shm *s, int who, int prio, int kind,
+                              uint64_t t0, uint64_t t1, uint32_t aux)
+{
+    uint64_t i = __atomic_fetch_add(&s->trace.head, 1, __ATOMIC_ACQ_REL);
+    struct nadi_trace_ev *e = &s->trace.ev[i % NADI_TRACE_N];
+    __atomic_store_n(&e->seq, 0, __ATOMIC_RELEASE);
+    e->t0_ns = t0; e->t1_ns = t1;
+    e->who = (uint8_t)who; e->prio = (uint8_t)prio; e->kind = (uint8_t)kind; e->aux = aux;
+    __atomic_store_n(&e->seq, i + 1, __ATOMIC_RELEASE);
+}
 
 /* Open (and with create=1, create and size) the shared object. */
 struct nadi_shm *nadi_shm_open(int create);

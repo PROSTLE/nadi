@@ -28,6 +28,7 @@ int  rt_set_fifo(int prio);                     /* 0 on success */
 int  rt_set_background(int prio);              /* low priority, best effort */
 int  rt_set_sporadic(int prio, int low_prio, double budget_ms, double period_ms);
 int  rt_current_policy(int *prio);              /* returns policy */
+int  rt_current_prio(void);                     /* priority running right now */
 const char *rt_policy_name(int policy);
 void rt_lock_memory(void);
 void rt_drop_abilities(void);

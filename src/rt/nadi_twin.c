@@ -164,7 +164,9 @@ int main(void)
         hs.exec_us_avg = sum_exec / hs.loops;
 
         SHM_WRITE(g_shm, health, g_shm->health = hs);
-        __atomic_store_n(&g_shm->twin_heartbeat_ns, rt_now_ns(), __ATOMIC_RELEASE);
+        uint64_t done = rt_now_ns();
+        __atomic_store_n(&g_shm->twin_heartbeat_ns, done, __ATOMIC_RELEASE);
+        nadi_trace(g_shm, TR_TWIN, hs.rt_priority, TRK_RUN, wake, done, 0);
     }
     return 0;
 }

@@ -94,6 +94,22 @@ int rt_current_policy(int *prio)
     return pol;
 }
 
+int rt_current_prio(void)
+{
+#ifdef __QNX__
+    /* sched_curpriority is what the thread runs at right now: under
+       SCHED_SPORADIC it falls to the low priority when the budget is spent. */
+    struct sched_param sp;
+    int pol = 0;
+    pthread_getschedparam(pthread_self(), &pol, &sp);
+    return sp.sched_curpriority;
+#else
+    int p = 0;
+    rt_current_policy(&p);
+    return p;
+#endif
+}
+
 const char *rt_policy_name(int p)
 {
     if (p == SCHED_FIFO) return "SCHED_FIFO";
@@ -143,7 +159,11 @@ struct rt_timer *rt_timer_start(uint64_t period_ns, int pulse_prio)
     t->period_ns = period_ns;
     t->next_ns = rt_now_ns() + period_ns;
 #ifdef __QNX__
-    t->chid = ChannelCreate(0);
+    /* _NTO_CHF_FIXED_PRIORITY: a queued timer pulse must not raise the receiving
+       thread's priority. Without it, the diagnosis timer's priority-20 pulses
+       boosted a CPU-hogging diag thread back to 20 after its sporadic budget ran
+       out, defeating the budget. The scheduler trace made this visible. */
+    t->chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY);
     t->coid = ConnectAttach(0, 0, t->chid, _NTO_SIDE_CHANNEL, 0);
     if (t->chid >= 0 && t->coid >= 0) {
         struct sigevent ev;

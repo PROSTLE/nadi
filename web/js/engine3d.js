@@ -149,7 +149,7 @@ export function buildEngine(stage, { onPick } = {}) {
     prop.add(b);
   }
   const disc = new THREE.Mesh(new THREE.RingGeometry(0.16, 1.32, 64),
-    new THREE.MeshBasicMaterial({ color: 0x9fb3c8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }));
+    new THREE.MeshBasicMaterial({ color: 0xc8d0d8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }));
   disc.rotation.y = Math.PI / 2; disc.position.x = 0.02;
   root.add(prop); root.add(disc); disc.position.x = 1.99;
   tag(prop, "prop");
@@ -313,9 +313,9 @@ export function buildEngine(stage, { onPick } = {}) {
   };
   const sensors = {};
   for (const [ch, p] of Object.entries(SENS)) {
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: 0x9fb3c8 }));
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: 0x3ED6F0 }));
     dot.position.set(...p);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.065, 32), new THREE.MeshBasicMaterial({ color: 0x9fb3c8, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.065, 32), new THREE.MeshBasicMaterial({ color: 0x3ED6F0, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
     dot.add(ring);
     const l = label(`<b>${ch.toUpperCase()}</b><span>--</span>`, "sensor");
     l.position.set(0, ch === "oilt" ? -0.2 : 0.13, ch === "oilt" ? -0.1 : 0);
@@ -330,7 +330,7 @@ export function buildEngine(stage, { onPick } = {}) {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
   stage.scene.add(sun);
-  stage.scene.add(new THREE.HemisphereLight(0x9fb3c8, 0x1a1d22, 0.35));
+  stage.scene.add(new THREE.HemisphereLight(0x3ED6F0, 0x1a1d22, 0.35));
   const rim = new THREE.DirectionalLight(0x6e8fb3, 0.8); rim.position.set(-4, 2, -5); stage.scene.add(rim);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(5, 64), new THREE.MeshStandardMaterial({ color: 0x0f1318, roughness: 0.95, metalness: 0 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -1.3; floor.receiveShadow = true;
@@ -476,7 +476,7 @@ export function buildEngine(stage, { onPick } = {}) {
     CHN.forEach((ch, i) => {
       const S = sensors[ch];
       const z = H.z ? H.z[i] : 0, az = Math.abs(z || 0);
-      const col = H.level === "CALIBRATING" ? 0x7d8896 : az > 6 ? 0xef5b4c : az > 3 ? 0xe0a43a : 0x9fb3c8;
+      const col = H.level === "CALIBRATING" ? 0x4E6075 : az > 6 ? 0xFF4B4B : az > 3 ? 0xFFB020 : 0x3ED6F0;
       S.dot.material.color.setHex(col); S.ring.material.color.setHex(col);
       S.ring.scale.setScalar(1 + 0.4 * Math.sin(t * 3 + i) * (az > 3 ? 1 : 0.2));
       S.ring.lookAt(stage.camera.position);

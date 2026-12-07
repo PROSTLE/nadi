@@ -47,6 +47,12 @@ eval: $(OUT)/nadi_eval
 	$(OUT)/nadi_eval -n 350 -s 1 -c results/test_runs.csv | tee results/test_scoreboard.txt
 	python3 tools/export_scoreboard.py results/test_runs.csv web/data/scoreboard.json
 
+campaign: $(OUT)/nadi_eval
+	mkdir -p results/campaign
+	$(OUT)/nadi_eval -n 1000 -s 1 -c results/campaign/missions_1000.csv | tee results/campaign/scoreboard_1000.txt
+	$(OUT)/nadi_eval -n 500 -s 20001 -F 0 -c results/campaign/healthy_500.csv | tee results/campaign/healthy_500.txt
+	python3 tools/export_campaign.py results/campaign/missions_1000.csv results/campaign/healthy_500.csv web/data/campaign.json
+
 train: $(OUT)/nadi_eval
 	$(OUT)/nadi_eval -n 700 -s 100000 -f $(OUT)/features.csv > /dev/null
 	python3 tools/train_classifier.py $(OUT)/features.csv src/core/diag_weights.h web/data/ml.json
@@ -58,4 +64,4 @@ run: all
 clean:
 	rm -rf build build-qnx-*
 
-.PHONY: all eval train run clean
+.PHONY: campaign all eval train run clean

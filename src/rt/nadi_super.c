@@ -102,8 +102,10 @@ int main(int argc, char **argv)
     printf("nadi_super: Nadi is up. Dashboard: http://<this-machine>:%s/\n", port);
     fflush(stdout);
 
+    int my_prio = rt_current_prio();
     while (!g_stop) {
         usleep(100000);
+        uint64_t t_loop = rt_now_ns();
         int status;
         pid_t dead;
         while ((dead = waitpid(-1, &status, WNOHANG)) > 0) {
@@ -114,8 +116,10 @@ int main(int argc, char **argv)
                 else if (WIFSIGNALED(status)) snprintf(why, sizeof why, "killed by signal %d", WTERMSIG(status));
                 else snprintf(why, sizeof why, "exited with %d", WEXITSTATUS(status));
                 if (g_stop) break;
+                uint64_t t_re = rt_now_ns();
                 pid[i] = launch(i);
                 note_restart(i, why);
+                nadi_trace(g_shm, TR_SUPER, my_prio, TRK_RESTART, t_re, rt_now_ns(), (uint32_t)i);
                 SHM_WRITE(g_shm, sup, g_shm->sup.pid[i] = pid[i]);
             }
         }
@@ -128,6 +132,7 @@ int main(int argc, char **argv)
             __atomic_store_n(&g_shm->diag_heartbeat_ns, 0, __ATOMIC_RELEASE);
             SHM_WRITE(g_shm, diag, g_shm->diag.chaos_active = 0);
         }
+        nadi_trace(g_shm, TR_SUPER, my_prio, TRK_RUN, t_loop, rt_now_ns(), 0);
     }
     for (int i = 0; i < NADI_NPROC; i++) if (pid[i] > 0) kill(pid[i], SIGTERM);
     usleep(200000);

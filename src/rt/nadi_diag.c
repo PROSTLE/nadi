@@ -87,13 +87,25 @@ int main(void)
             SHM_WRITE(shm, diag, shm->diag.chaos_active = 1);
             uint64_t end = rt_now_ns() + 15000000000ull;
             volatile double x = 1.0;
+            /* Spin, but log the CPU time we actually get in ~5 ms slices with the
+               priority we ran at: under SCHED_SPORADIC the trace shows the budget
+               running out and the priority falling to the low level. */
+            uint64_t s0 = rt_now_ns();
+            int sp = rt_current_prio();
             while (rt_now_ns() < end) {
                 x = x * 1.0000001 + 1e-9;
-                __atomic_store_n(&shm->diag_heartbeat_ns, rt_now_ns(), __ATOMIC_RELEASE);
+                uint64_t now = rt_now_ns();
+                __atomic_store_n(&shm->diag_heartbeat_ns, now, __ATOMIC_RELEASE);
+                int cp = rt_current_prio();
+                if (now - s0 >= 5000000ull || cp != sp) {
+                    nadi_trace(shm, TR_DIAG, sp, TRK_HOG, s0, now, 0);
+                    s0 = now; sp = cp;
+                }
             }
             SHM_WRITE(shm, diag, shm->diag.chaos_active = 0);
         }
 
+        uint64_t t_run = rt_now_ns();
         if (!SHM_READ(shm, health, &h) || h.t == last_t) continue;
         if (h.t + 1e-6 < last_t) nadi_diag_init(&g);           /* new flight */
         last_t = h.t;
@@ -119,6 +131,7 @@ int main(void)
             shm->diag.budget_ms = BUDGET_MS;
             shm->diag.period_ms = PERIOD_MS;
         });
+        nadi_trace(shm, TR_DIAG, rt_current_prio(), TRK_RUN, t_run, rt_now_ns(), (uint32_t)g.cls);
     }
     return 0;
 }

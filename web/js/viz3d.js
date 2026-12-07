@@ -15,14 +15,14 @@ function tag(html, cls = "") {
 
 function axes(scene, size, labels) {
   const g = new THREE.Group();
-  const m = new THREE.LineBasicMaterial({ color: 0x3a4552 });
+  const m = new THREE.LineBasicMaterial({ color: 0x2A3B4F });
   const dirs = [[size, 0, 0], [0, size, 0], [0, 0, size]];
   dirs.forEach((d, i) => {
     const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-d[0], -d[1], -d[2]), new THREE.Vector3(...d)]);
     g.add(new THREE.Line(geo, m));
     if (labels) { const l = tag(labels[i], "axis"); l.position.set(...d.map(v => v * 1.08)); g.add(l); }
   });
-  const grid = new THREE.GridHelper(size * 2, 12, 0x1d242d, 0x1d242d);
+  const grid = new THREE.GridHelper(size * 2, 12, 0x172331, 0x172331);
   grid.position.y = -size; g.add(grid);
   scene.add(g);
   return g;
@@ -119,7 +119,7 @@ export function buildResidualSurface(stage, channels) {
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
   const surf = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }));
   S.add(surf);
-  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(geo), new THREE.LineBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.35 }));
+  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3ED6F0, transparent: true, opacity: 0.08 }));
   S.add(wire);
   // threshold plane at |z| = 4 sigma
   const thr = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: 0xe0a43a, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false }));
@@ -144,8 +144,8 @@ export function buildResidualSurface(stage, channels) {
         const z = h && h.z && h.z.length ? Math.min(maxz, Math.abs(h.z[j])) : 0;
         pos.setY(idx, z * hscale);
         const x = z / 8;
-        if (x < 0.25) c.setRGB(0.17, 0.21, 0.26, THREE.SRGBColorSpace); else if (x < 0.5) c.setRGB(0.42, 0.5, 0.58, THREE.SRGBColorSpace);
-        else if (x < 0.75) c.setRGB(0.88, 0.64, 0.23, THREE.SRGBColorSpace); else c.setRGB(0.94, 0.36, 0.3, THREE.SRGBColorSpace);
+        if (x < 0.25) c.setRGB(0.063, 0.10, 0.15, THREE.SRGBColorSpace); else if (x < 0.5) c.setRGB(0.15, 0.45, 0.55, THREE.SRGBColorSpace);
+        else if (x < 0.75) c.setRGB(1.0, 0.69, 0.13, THREE.SRGBColorSpace); else c.setRGB(1.0, 0.29, 0.29, THREE.SRGBColorSpace);
         col.set([c.r, c.g, c.b], idx * 3);
       }
     }
@@ -164,7 +164,7 @@ export function buildSkyline(stage, board) {
   const d1 = new THREE.DirectionalLight(0xffffff, 1.3); d1.position.set(-4, 8, 6); S.add(d1);
   const faults = ["oil_filter_clog", "turbo_degradation", "wastegate_stuck", "induction_leak", "ignition_misfire", "coolant_loss", "egt_sensor_drift"];
   const g = new THREE.Group(); S.add(g);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), new THREE.MeshStandardMaterial({ color: 0x0f1318, roughness: 1 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), new THREE.MeshStandardMaterial({ color: 0x0A1119, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.01, 0); S.add(floor);
   faults.forEach((f, fi) => {
     const runs = board.runs.filter(r => r.fault === f && r.nadi != null && r.nadi >= r.onset)
