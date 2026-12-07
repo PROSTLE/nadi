@@ -45,10 +45,11 @@ $(OUT)/%: src/rt/%.c $(CORE) $(RT) $(HDRS) | $(OUT)
 eval: $(OUT)/nadi_eval
 	mkdir -p results
 	$(OUT)/nadi_eval -n 350 -s 1 -c results/test_runs.csv | tee results/test_scoreboard.txt
+	python3 tools/export_scoreboard.py results/test_runs.csv web/data/scoreboard.json
 
 train: $(OUT)/nadi_eval
 	$(OUT)/nadi_eval -n 700 -s 100000 -f $(OUT)/features.csv > /dev/null
-	python3 tools/train_classifier.py $(OUT)/features.csv src/core/diag_weights.h
+	python3 tools/train_classifier.py $(OUT)/features.csv src/core/diag_weights.h web/data/ml.json
 	$(MAKE) all
 
 run: all

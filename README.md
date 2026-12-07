@@ -179,6 +179,28 @@ qnx/deploy.sh <pi-ip>          # builds for aarch64le and copies to ~/nadi
 make train     # flies 700 training missions (seeds >= 100000), retrains, rebuilds
 ```
 
+## The ground-station dashboard
+
+Open `http://localhost:8080/`. It is a three.js command centre with five views
+(keys 1 to 5); every number, colour and motion in it comes from the live stream
+that `nadi_bridge` serves from QNX shared memory.
+
+| View | What it shows |
+|---|---|
+| 1 Command | The drone flying in 3D (altitude, speed, throttle and exhaust glow are live), health ring, likely cause, time to limit, eight sensor tiles (measured vs twin), fault injection, event log, flight timeline with "fault starts / Nadi alert / redline alarm" markers and the lead-time banner |
+| 2 Engine | Procedural 3D model of a turbocharged flat-four: propeller, crank and turbo speeds, head and exhaust temperatures, oil, coolant, exhaust and fuel flows, sensor tags with twin values, suspect part highlighted in red. X-ray (pistons, rods, combustion flashes; a misfire skips cylinder 3), exploded view, click any part |
+| 3 Twin | Each channel against its twin prediction with the ±3σ tolerance band and redline, plus a 3D residual surface of the last two minutes |
+| 4 Learning | The diagnosis model: a 3D PCA view of the training samples with the engine's live residual pattern moving into a fault cloud, training curves, live class probabilities, confusion matrix, learned weights, and a 3D skyline of the 350 test missions |
+| 5 QNX runtime | 3D process graph with message flow, twin-loop timing and jitter histogram, the process table with restarts, and the crash / hang / CPU-hog buttons |
+
+**Guided demo:** press `D` (or the button). It walks through the whole story by
+itself, injects an oil-filter fault, follows the alert across the views and runs
+the chaos tests. `→` skips a step, `Esc` stops.
+
+**Without a running Nadi** (for example a static web host), the page plays back
+`web/data/replay.json`, a recorded flight. Record your own with the Rec button.
+The previous single-page dashboard is kept at `/legacy.html`.
+
 ## Demo (what the video shows)
 
 See [`docs/demo_script.md`](docs/demo_script.md).
@@ -190,7 +212,7 @@ src/core/   engine model, flight scenarios, detector, diagnosis (portable C, no 
 src/rt/     the onboard processes and the QNX platform layer (rt.c)
 src/tools/  nadi_eval: the scoreboard
 tools/      classifier training (numpy)
-web/        ground-station dashboard (single HTML file, no dependencies)
+web/        ground-station dashboard (three.js r160 vendored, no build step, works offline)
 qnx/        deploy script, boot snippet, security policy template
 results/    test scoreboard and per-mission CSV
 ```

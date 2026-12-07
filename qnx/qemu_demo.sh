@@ -67,7 +67,7 @@ echo "   VM is up at $IP"
 echo "== 3/5 deploy"
 sshpass -p "$PASS" ssh $SSH_OPTS root@"$IP" "mkdir -p /data/nadi/bin /data/nadi/web"
 sshpass -p "$PASS" scp $SSH_OPTS "$HERE"/build-qnx-x86_64/nadi_* root@"$IP":/data/nadi/bin/
-sshpass -p "$PASS" scp $SSH_OPTS "$HERE"/web/index.html root@"$IP":/data/nadi/web/
+sshpass -p "$PASS" scp -r $SSH_OPTS "$HERE"/web/. root@"$IP":/data/nadi/web/
 
 echo "== 4/5 start Nadi on QNX"
 sshpass -p "$PASS" ssh $SSH_OPTS root@"$IP" \

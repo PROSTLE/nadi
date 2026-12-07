@@ -1,27 +1,32 @@
-# Demo video script (target 2:30, hard limit 3:00)
+# Demo video script (target 2:40, hard limit 3:00)
 
-One story, one climax. Record with the QNX 8.0 VM as the target (rules: footage on the target device):
-show its console or an ssh session into it. Screen layout: dashboard on the left two
-thirds, a QNX terminal (ssh root@<vm-ip>) on the right third.
+One story, one climax. Record with the QNX 8.0 VM as the target (rules: footage on the
+target device): show an ssh session into it at least twice. Screen layout: the dashboard
+full screen; cut to the QNX terminal for the two terminal shots.
 
-Before recording: `qnx/qemu_demo.sh` in WSL, let the twin finish
-learning (about one minute with the default 8x fast-forward), set the ramp to 90 s.
+Before recording: run `qnx/qemu_demo.sh` in WSL, open `http://localhost:8080/` in Chrome
+(full screen, F11), press 2 once so the engine view has loaded, then press 1.
+Easiest path: press `D` and let the guided demo drive; talk over it. The captions can
+stay on screen or be removed in editing.
 
 | Time | Picture | Words (voice-over) |
 |---|---|---|
-| 0:00 | Black screen, one line of text, then the dashboard | "In 2011 a Predator drone flew for eighteen hours, then fell out of the sky. Clogged oil filter. The engine had been telling us for a long time. Nobody on board was listening." |
-| 0:15 | Dashboard, NOMINAL, eight channels tracking their twin | "This is Nadi. A physics model of the engine runs on board, on QNX, every ten milliseconds, and predicts what every sensor should read right now." |
-| 0:30 | Terminal: `pidin` showing the processes and priorities, `cat /dev/nadi/health` | "Five ordinary QNX processes. The twin has the top priority and is woken by a kernel timer pulse. Its verdict is a file: anything on the aircraft can read it." |
-| 0:45 | Click "Oil filter clogging". Race card starts | "Now let's clog the oil filter." |
-| 0:55 | Oil pressure card turns amber, then red. Diagnosis: Oil filter clogging. Redline lane still grey | "Seconds later Nadi raises an alert and names the fault. Look at the gauges: every value is still inside its limits. A conventional engine monitor shows nothing." |
-| 1:15 | Time-to-limit counts down. Redline lane fills | "Nadi estimates time to the limit... the redline alarm only fires now, about a minute later in this fast demo. Across 350 simulated missions with realistic growth rates, the median lead is five minutes." |
-| 1:35 | Click "Crash it", then "Hang it". Process table flashes, restarts counted. Twin timing panel unchanged | "Now the part only an RTOS lets you show. I crash the diagnosis process. I hang it. The supervisor restarts it, and the twin does not miss a single 10 ms tick: separate address spaces, a microkernel." |
-| 1:55 | Click "Hog the CPU 15 s". Terminal: `pidin -p nadi_diag` showing SCHED_SPORADIC | "I make it spin the CPU. It runs under a sporadic-server budget, 20 milliseconds per 100, so it cannot starve anything that matters." |
-| 2:10 | `results/test_scoreboard.txt` | "Measured, not claimed: 306 of 306 faults detected, zero false alerts on the test set, four in 300 on validation. Every number is in the repo, with its limits." |
-| 2:25 | Dashboard, EGT sensor drift injected earlier: "EGT sensor drift (engine OK)" | "And when it is the sensor, not the engine, Nadi says so. A redline monitor would have shut down a healthy engine." |
-| 2:35 | Title card: Nadi · QNX 8.0 · github link | "Nadi. Listen to the engine before it stops." |
+| 0:00 | Black screen, one line of text, then the Command view: the drone flying over terrain | "In 2011 a Predator drone flew for eighteen hours, then fell out of the sky. Clogged oil filter. The engine had been telling us for a long time. Nobody on board was listening." |
+| 0:15 | Command view, "Learning this engine" ring filling | "This is Nadi. A physics twin of the engine runs on board, on QNX, every ten milliseconds, and first learns this particular engine." |
+| 0:30 | Engine view, x-ray on, turntable | "Everything you see is live: head and exhaust temperature, oil and coolant flow, propeller speed. Eight sensors, each with the twin's prediction beside it." |
+| 0:45 | Terminal: `pidin -f aNpPl` showing the processes and priorities, `cat /dev/nadi/health` | "Five QNX processes. The twin has the top priority and is woken by a kernel timer pulse. Its verdict is a file: anything on the aircraft can read it." |
+| 0:58 | Command view, click "Oil filter clogging" | "Now let's clog the oil filter." |
+| 1:05 | Twin view: oil-pressure line leaves the blue band, red ridge rises in the 3D surface | "Oil pressure sags, but stays far above its redline. A normal engine monitor shows nothing. The twin knows what the pressure should be at this power and altitude, and the gap is already out of tolerance." |
+| 1:20 | Engine view: oil filter glowing red, "suspect" in the parts list | "Alert. Nadi names the cause and the part to check." |
+| 1:28 | Learning view: the live dot moves into the oil-filter cloud | "Why: the live residual pattern lands in the oil-filter cluster the model learned from simulated fault flights." |
+| 1:40 | Command view: lead-time banner, redline marker appears on the timeline | "The conventional redline alarm fires only now. In this fast demo that is about a minute. Across 350 test missions with realistic fault growth, the median warning is several minutes." |
+| 1:55 | QNX view: click Crash, then Hang. Process row flashes, restarts counted, period stays 10.000 ms | "Now the part only an RTOS lets you show. I crash the diagnosis process. I hang it. The supervisor restarts it, and the twin does not miss a tick: separate address spaces, a microkernel." |
+| 2:12 | Click "Hog the CPU". Terminal: `pidin -p nadi_diag` showing the sporadic policy | "I make it spin the CPU. It runs under a sporadic-server budget, 20 milliseconds per 100, so it cannot starve anything that matters." |
+| 2:25 | Learning view, skyline of the 350 test missions | "Measured, not claimed: every number is in the repo, with its limits." |
+| 2:35 | Title card: Nadi · QNX 8.0 · GitHub link | "Nadi. Listen to the engine before it stops." |
 
 Tips
-* Do not tour every button. One fault, three chaos clicks, one sensor case.
+* One fault, the chaos clicks, nothing else. Do not tour every button.
+* Use the "fast" ramp only if you are short of time; "slow" gives a longer, more realistic lead.
 * No music with a licence problem; silence or your own voice is fine.
 * Upload to YouTube as public; check it plays logged out.

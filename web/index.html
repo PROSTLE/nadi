@@ -3,394 +3,169 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nadi · onboard engine health</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%231f7a5c%22/%3E%3C/svg%3E">
-<style>
-  :root {
-    --bg: #f5f4ef; --card: #ffffff; --ink: #18191b; --muted: #6b6f76; --line: #e4e2da;
-    --ok: #1f7a5c; --ok-soft: #e3f1ea; --watch: #a86a12; --watch-soft: #f8eedb;
-    --alert: #b8322a; --alert-soft: #f8e3e0; --twin: #5b6b86; --band: rgba(91,107,134,0.12);
-    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 14px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { display: flex; align-items: center; gap: 24px; padding: 14px 28px;
-           border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
-  .brand { display: flex; align-items: baseline; gap: 10px; }
-  .brand b { font-size: 20px; letter-spacing: 0.02em; }
-  .brand span { color: var(--muted); font-size: 13px; }
-  .chips { display: flex; gap: 8px; flex: 1; justify-content: center; }
-  .chip { font-family: var(--mono); font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line);
-          border-radius: 999px; color: var(--muted); white-space: nowrap; }
-  .chip b { color: var(--ink); font-weight: 600; }
-  .conn { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #bbb; }
-  .dot.on { background: var(--ok); }
-  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--card);
-           color: var(--ink); border-radius: 8px; padding: 7px 12px; }
-  button:hover { border-color: #c9c6bb; background: #fbfaf6; }
-  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-  main { padding: 22px 28px 40px; display: grid; gap: 18px; max-width: 1500px; margin: 0 auto; }
-  .row { display: grid; gap: 18px; }
-  .r1 { grid-template-columns: 2fr 1fr; }
-  .r3 { grid-template-columns: 1.1fr 1fr 1fr; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
-  .card h3 { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
-             text-transform: uppercase; color: var(--muted); }
-  /* status */
-  .status { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
-  .badge { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center;
-           text-align: center; font-weight: 700; font-size: 17px; letter-spacing: 0.06em; transition: all .4s; }
-  .badge small { display: block; font-weight: 500; font-size: 11px; letter-spacing: 0.04em; opacity: .8; }
-  .lv-CALIBRATING { background: #eef0f4; color: var(--twin); }
-  .lv-NOMINAL { background: var(--ok-soft); color: var(--ok); }
-  .lv-WATCH { background: var(--watch-soft); color: var(--watch); }
-  .lv-ALERT { background: var(--alert-soft); color: var(--alert); }
-  .headline { font-size: 22px; font-weight: 600; margin: 0 0 6px; }
-  .sub { color: var(--muted); margin: 0 0 14px; }
-  .diagline { display: flex; gap: 22px; flex-wrap: wrap; }
-  .kv { min-width: 160px; }
-  .kv .k { color: var(--muted); font-size: 12px; }
-  .kv .v { font-size: 17px; font-weight: 600; }
-  .bar { height: 6px; background: #eeece5; border-radius: 3px; overflow: hidden; margin-top: 6px; }
-  .bar i { display: block; height: 100%; background: var(--ink); width: 0; transition: width .4s; }
-  .learn { margin-top: 10px; }
-  /* race */
-  .race .lane { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; margin: 10px 0; }
-  .race .lane b { font-size: 13px; }
-  .race .track { position: relative; height: 30px; background: #f1efe8; border-radius: 8px; overflow: hidden; }
-  .race .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 8px; }
-  .race .fill.n { background: var(--ok); } .race .fill.r { background: #c8c4b8; }
-  .race .lbl { position: absolute; right: 10px; top: 5px; font-family: var(--mono); font-size: 12.5px; }
-  .lead { margin-top: 14px; font-size: 15px; }
-  .lead b { font-size: 22px; }
-  .truth { margin-top: 8px; color: var(--muted); font-size: 12px; }
-  /* channels */
-  .grid8 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-  .ch { padding: 14px 16px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
-        transition: border-color .3s, box-shadow .3s; }
-  .ch.hot { border-color: var(--alert); box-shadow: 0 0 0 3px var(--alert-soft); }
-  .ch.warm { border-color: var(--watch); }
-  .ch .top { display: flex; justify-content: space-between; align-items: baseline; }
-  .ch .nm { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
-  .ch .val { font-family: var(--mono); font-size: 18px; font-weight: 600; }
-  .ch .val small { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 3px; }
-  .ch canvas { width: 100%; height: 74px; display: block; margin: 6px 0 4px; }
-  .ch .foot { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
-  .legend { display: flex; gap: 16px; color: var(--muted); font-size: 12px; margin: -4px 0 10px; }
-  .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--ink); vertical-align: middle; margin-right: 6px; }
-  .legend i.tw { border-top: 2px dashed var(--twin); } .legend i.rl { border-top: 1.5px dashed var(--alert); }
-  /* panels */
-  .faults { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .faults button { text-align: left; font-size: 13px; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 0 0 12px; }
-  .seg button { border: 0; border-radius: 0; padding: 5px 12px; font-size: 12.5px; }
-  .seg button.on { background: var(--ink); color: #fff; }
-  .chaos { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  td, th { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 500; }
-  td.mono { font-family: var(--mono); }
-  .flash { animation: flash 1.6s ease-out; }
-  @keyframes flash { from { background: var(--alert-soft); } to { background: transparent; } }
-  .rtgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-bottom: 12px; }
-  .rtgrid .k { color: var(--muted); font-size: 12px; } .rtgrid .v { font-family: var(--mono); font-weight: 600; }
-  #hist { width: 100%; height: 70px; display: block; }
-  .log { max-height: 190px; overflow: auto; font-size: 12.5px; }
-  .log div { padding: 4px 0; border-bottom: 1px dashed var(--line); }
-  .log span { font-family: var(--mono); color: var(--muted); margin-right: 8px; }
-  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
-  @media (max-width: 1100px) { .r1, .r3 { grid-template-columns: 1fr; } .grid8 { grid-template-columns: repeat(2, 1fr); } .chips { display: none; } }
-</style>
+<title>Nadi · engine twin command centre</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b0e12' stroke='%239fb3c8' stroke-width='2'/%3E%3Cpath d='M5 17h6l3-7 4 13 3-6h6' fill='none' stroke='%23e6ebf0' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
 </head>
 <body>
-<header>
-  <div class="brand"><b>Nadi</b><span>onboard engine health · twin on <span id="os">QNX</span></span></div>
-  <div class="chips">
-    <div class="chip">T+ <b id="c-t">--</b></div>
-    <div class="chip">ALT <b id="c-alt">--</b></div>
-    <div class="chip">TAS <b id="c-tas">--</b></div>
-    <div class="chip">THR <b id="c-thr">--</b></div>
-    <div class="chip">OAT <b id="c-oat">--</b></div>
-    <div class="chip" id="c-warp" style="display:none">FAST-FORWARD <b id="c-w"></b></div>
+<header id="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#9fb3c8" stroke-width="2"/><path d="M5 17h6l3-7 4 13 3-6h6" fill="none" stroke="#e6ebf0" stroke-width="2.4" stroke-linejoin="round"/></svg>
+    <div><b>NADI</b><small>engine health twin · QNX 8.0</small></div>
   </div>
-  <div class="conn"><div class="dot" id="dot"></div><span id="conn">connecting</span>
-    <button onclick="post('/api/reset')">New flight</button></div>
+  <nav id="tabs">
+    <button data-view="command" class="on">Command <kbd>1</kbd></button>
+    <button data-view="engine">Engine <kbd>2</kbd></button>
+    <button data-view="twin">Twin <kbd>3</kbd></button>
+    <button data-view="learn">Learning <kbd>4</kbd></button>
+    <button data-view="qnx">QNX runtime <kbd>5</kbd></button>
+  </nav>
+  <div class="status">
+    <span class="chip mono" id="clock">T+00:00</span>
+    <span class="pill" id="lvl">—</span>
+    <span class="chip" id="mode">connecting</span>
+    <span class="chip qnx" id="os">—</span>
+    <button class="btn rec" id="recBtn" title="Record this session to a replay file">● Rec</button>
+    <button class="btn primary" id="demoBtn" title="Guided demo (D)">▶ Guided demo</button>
+  </div>
 </header>
 
 <main>
-  <section class="row r1">
-    <div class="card">
-      <div class="status">
-        <div class="badge lv-CALIBRATING" id="badge">LEARNING<small id="badge-sub"></small></div>
-        <div>
-          <p class="headline" id="headline">Learning this engine</p>
-          <p class="sub" id="subline">The twin is fitting itself to this engine during run-up, take-off and climb.</p>
-          <div class="diagline">
-            <div class="kv"><div class="k">Diagnosis</div><div class="v" id="diag">—</div>
-              <div class="bar"><i id="conf"></i></div></div>
-            <div class="kv"><div class="k">Time to limit</div><div class="v" id="ttl">—</div>
-              <div class="k" id="ttl-ch"></div></div>
-            <div class="kv"><div class="k">Furthest from twin</div><div class="v" id="worst">—</div>
-              <div class="k" id="score"></div></div>
-          </div>
-          <div class="learn" id="learnwrap"><div class="bar"><i id="learn"></i></div></div>
+  <!-- ======================================================== COMMAND -->
+  <section class="view on" id="v-command">
+    <div class="stage" id="s-flight"></div>
+    <div class="lead" id="lead"><b id="leadV">—</b><span id="leadT">warning before the redline alarm</span></div>
+    <div class="panel" id="p-health">
+      <h3>Engine health <small id="hsub">digital twin vs. sensors</small></h3>
+      <div class="hero">
+        <svg class="ring" viewBox="0 0 100 100" id="ring">
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#1e252d" stroke-width="8"/>
+          <circle id="ringArc" cx="50" cy="50" r="42" fill="none" stroke="#9fb3c8" stroke-width="8" stroke-linecap="round"
+                  stroke-dasharray="264" stroke-dashoffset="264" transform="rotate(-90 50 50)"/>
+          <text id="ringTxt" x="50" y="55" text-anchor="middle" fill="#e6ebf0" font-family="Consolas,monospace" font-size="18" font-weight="700">—</text>
+        </svg>
+        <div><div class="lvl" id="hLevel">Connecting</div><div class="what" id="hWhat">Waiting for engine data</div></div>
+      </div>
+      <div class="kv">
+        <span>Worst deviation</span><span id="kWorst">—</span>
+        <span>Time to limit</span><span id="kTtl">—</span>
+        <span>Flight phase</span><span id="kPhase">—</span>
+        <span>Altitude · airspeed</span><span id="kAlt">—</span>
+      </div>
+      <div class="diagbox" id="diagbox">
+        <small>Likely cause</small>
+        <div class="name" id="dName">none</div>
+        <div class="bar"><i id="dBar"></i></div>
+        <small id="dSub">The classifier runs only once the twin flags a deviation.</small>
+      </div>
+    </div>
+    <div class="panel" id="p-channels"><h3>Sensors <small>measured · <span style="color:var(--twin)">twin</span></small></h3><div class="tiles" id="tiles"></div></div>
+    <div class="panel" id="p-events"><h3>Event log <small id="evCount"></small></h3><ul id="events" class="scroll"></ul></div>
+    <div class="panel" id="p-faults">
+      <h3>Inject a fault <small>ramp <span class="seg" id="rampSeg"><button data-r="90">fast</button><button data-r="240" class="on">slow</button></span></small></h3>
+      <div class="faults" id="faults"></div>
+      <div class="row"><button class="btn small" id="repairBtn">Repair engine</button><button class="btn small" id="newFlightBtn">New flight</button></div>
+    </div>
+    <div class="panel" id="p-timeline"><canvas id="timeline"></canvas></div>
+  </section>
+
+  <!-- ========================================================= ENGINE -->
+  <section class="view" id="v-engine">
+    <div class="stage" id="s-engine"></div>
+    <div class="panel" id="p-part">
+      <h3>Inspector <small>click any part</small></h3>
+      <div class="title" id="partName">Rotax 914-class flat-four</div>
+      <p id="partInfo">Turbocharged, 4 cylinders, liquid-cooled heads, dry-sump oil, 2.43:1 propeller gearbox. Every colour, flow and speed here is driven by the live sensor stream.</p>
+      <div class="kv" id="partKv"></div>
+    </div>
+    <div class="panel" id="p-enginectl">
+      <h3>View</h3>
+      <div class="toggles" id="engToggles">
+        <button data-t="xray">X-ray (pistons, combustion)</button>
+        <button data-t="explode">Exploded</button>
+        <button data-t="labels" class="on">Sensor tags</button>
+        <button data-t="spin">Turntable</button>
+      </div>
+      <div class="legend">
+        <span><i style="background:#ffb347"></i>Oil</span><span><i style="background:#58b6ff"></i>Coolant</span>
+        <span><i style="background:#ff6a2a"></i>Exhaust gas</span><span><i style="background:#7fd0ff"></i>Fuel</span>
+        <span><i style="background:#ef5b4c"></i>Suspect part</span><span><i style="background:#9fb3c8"></i>Sensor</span>
+      </div>
+    </div>
+    <div class="panel scroll" id="p-parts"><h3>Parts</h3><div class="partlist" id="partList"></div></div>
+  </section>
+
+  <!-- =========================================================== TWIN -->
+  <section class="view" id="v-twin">
+    <div class="grid" id="twinGrid"></div>
+    <div class="surf">
+      <div class="stage" id="s-surface"></div>
+      <div class="cap">
+        <h3>Residual surface · last 2 minutes</h3>
+        <p>Height = how far each sensor sits from the twin, in units of its tolerance (σ). Flat and grey is healthy. A ridge that grows on one or two channels is a fault taking shape, long before any sensor reaches its redline.</p>
+        <div class="key"><span><i style="background:#e6ebf0"></i>measured</span><span><i style="background:#6e8fb3"></i>twin prediction ± 3σ</span><span><i style="background:#ef5b4c"></i>redline</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================== LEARN -->
+  <section class="view" id="v-learn">
+    <div class="main3d">
+      <div class="switch seg" id="learnSeg"><button data-m="emb" class="on">Fault embedding (3D)</button><button data-m="sky">350-mission test skyline</button></div>
+      <div class="stage on" id="s-emb"></div>
+      <div class="stage" id="s-sky"></div>
+      <div class="panel explain hide-in-demo" id="learnExplain"></div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h3>Diagnosis model <small>softmax · 16 features → 7 faults</small></h3>
+        <div class="stats">
+          <div><b id="mAcc">—</b><span>hold-out accuracy</span></div>
+          <div><b id="mN">—</b><span>training samples</span></div>
+          <div><b id="mEp">—</b><span>epochs</span></div>
         </div>
       </div>
-    </div>
-    <div class="card race">
-      <h3>Who warns first</h3>
-      <div class="lane"><b>Nadi (twin)</b><div class="track"><div class="fill n" id="f-n"></div><span class="lbl" id="l-n">waiting</span></div></div>
-      <div class="lane"><b>Redline alarm</b><div class="track"><div class="fill r" id="f-r"></div><span class="lbl" id="l-r">waiting</span></div></div>
-      <div class="lead" id="lead">Inject a fault to start the race.</div>
-      <div class="truth" id="truth"></div>
+      <div class="card"><h3>Training curves <small><span style="color:#e6ebf0">train</span> · <span style="color:#6e8fb3">validation</span></small></h3><canvas id="cLoss" height="150"></canvas></div>
+      <div class="card"><h3>Live class probabilities <small id="pState">idle</small></h3><div class="probs" id="probs"></div></div>
+      <div class="card"><h3>Confusion matrix <small>hold-out set</small></h3><canvas id="cConf" height="230"></canvas></div>
+      <div class="card"><h3>Learned weights <small>what each fault looks like</small></h3><canvas id="cW" height="200"></canvas></div>
     </div>
   </section>
 
-  <section class="card">
-    <h3>Sensors vs twin</h3>
-    <div class="legend"><span><i></i>measured</span><span><i class="tw"></i>twin prediction (±3σ band)</span><span><i class="rl"></i>redline</span><span>bar = drift evidence (CUSUM), full = alert</span></div>
-    <div class="grid8" id="grid"></div>
-  </section>
-
-  <section class="row r3">
-    <div class="card">
-      <h3>Inject a fault</h3>
-      <div class="seg" id="ramp">
-        <button data-r="45">45 s</button><button data-r="90" class="on">90 s</button><button data-r="180">3 min</button><button data-r="420">7 min</button>
+  <!-- ============================================================ QNX -->
+  <section class="view" id="v-qnx">
+    <div class="stage" id="s-qnx"></div>
+    <div class="panel" id="p-rt">
+      <h3>Twin loop timing <small id="rtPol">—</small></h3>
+      <div class="big" id="rtAvg">—</div><small>average period (target 10.000 ms)</small>
+      <div class="kv">
+        <span>Loops run</span><span id="rtLoops">—</span>
+        <span>Late cycles</span><span id="rtMiss">—</span>
+        <span>Period min · max</span><span id="rtMinMax">—</span>
+        <span>Compute per cycle</span><span id="rtExec">—</span>
+        <span>Wake-up source</span><span id="rtTimer">—</span>
       </div>
-      <span class="note" style="margin-left:8px">time to full severity</span>
-      <div class="faults" id="faults"></div>
-      <div style="margin-top:10px"><button onclick="inject('clear')">Repair (clear fault)</button></div>
     </div>
-    <div class="card">
-      <h3>Break the diagnosis process</h3>
-      <div class="chaos">
-        <button onclick="post('/api/chaos?cmd=crash')">Crash it</button>
-        <button onclick="post('/api/chaos?cmd=hang')">Hang it</button>
-        <button onclick="post('/api/chaos?cmd=hog')">Hog the CPU 15 s</button>
+    <div class="panel" id="p-jitter"><h3>Jitter histogram <small>|period − 10 ms|, 25 µs bins</small></h3><canvas id="cJit" height="120" style="width:100%"></canvas></div>
+    <div class="panel" id="p-procs"><h3>Processes <small>supervised by nadi_super</small></h3><table class="procs"><thead><tr><th>Process</th><th>PID</th><th>Restarts</th><th>Last reason</th></tr></thead><tbody id="procRows"></tbody></table></div>
+    <div class="panel" id="p-chaos">
+      <h3>Chaos tests <small>the twin must not miss a beat</small></h3>
+      <div class="chaosbtns">
+        <button class="btn danger" data-c="hog">Make diagnosis hog the CPU<small>SCHED_SPORADIC caps it at 20 ms per 100 ms; the FIFO-60 twin keeps its 10 ms period.</small></button>
+        <button class="btn danger" data-c="hang">Hang diagnosis<small>The supervisor sees the heartbeat stop and restarts it.</small></button>
+        <button class="btn danger" data-c="crash">Crash diagnosis<small>posix_spawn restart; health keeps flowing from the twin meanwhile.</small></button>
       </div>
-      <table><thead><tr><th>process</th><th>pid</th><th>restarts</th><th>last restart</th></tr></thead><tbody id="procs"></tbody></table>
-      <div class="note" id="diagsched"></div>
     </div>
-    <div class="card">
-      <h3>Twin loop timing (10 ms)</h3>
-      <div class="rtgrid">
-        <div><div class="k">scheduling</div><div class="v" id="rt-pol">—</div></div>
-        <div><div class="k">activation</div><div class="v" id="rt-timer">—</div></div>
-        <div><div class="k">period min / avg / max</div><div class="v" id="rt-per">—</div></div>
-        <div><div class="k">late wake-ups (&gt;15 ms)</div><div class="v" id="rt-miss">—</div></div>
-        <div><div class="k">twin work per tick</div><div class="v" id="rt-exec">—</div></div>
-        <div><div class="k">loops</div><div class="v" id="rt-loops">—</div></div>
-      </div>
-      <canvas id="hist"></canvas>
-      <div class="note">Histogram of |period − 10 ms| in 25 µs buckets (log scale).</div>
-    </div>
-  </section>
-
-  <section class="card">
-    <h3>Flight log</h3>
-    <div class="log" id="log"></div>
   </section>
 </main>
 
-<script>
-const NAMES = { rpm: "Engine speed", map: "Manifold pressure", egt: "Exhaust gas temp", cht: "Head temp",
-                oilt: "Oil temp", oilp: "Oil pressure", ff: "Fuel flow", vib: "Vibration" };
-const DEC = { rpm: 0, map: 1, egt: 0, cht: 1, oilt: 1, oilp: 0, ff: 1, vib: 2 };
-const WIN = 240;                 // seconds of history shown
-let hist = [];                   // {t, meas[], pred[], sigma[]}
-let last = null, ramp = 90, built = false;
-const $ = id => document.getElementById(id);
-const fmtT = s => { if (s == null || s < 0) return "--"; s = Math.round(s); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
+<div id="caption"><div class="step"><span id="capStep"></span><span>Esc to exit · → next</span></div><div class="txt" id="capTxt"></div></div>
+<div id="toast"></div>
+<div id="offline"><div><h2 style="color:var(--text)">No engine data</h2><p>Start Nadi (<code>scripts/run_local.sh</code>, or the QNX VM with <code>qnx/qemu_demo.sh</code>) and reload, or open a recording with <code>?replay=data/replay.json</code>.</p></div></div>
 
-function post(url) { fetch(url, { method: "POST" }).catch(() => {}); }
-function inject(id) { post(`/api/fault?type=${id}&ramp=${ramp}`); logEv(id === "clear" ? "Fault cleared (repaired)" : `Injected: ${labelOf(id)} (full in ${ramp} s)`); }
-let faultLabels = {};
-const labelOf = id => faultLabels[id] || id;
-
-document.querySelectorAll("#ramp button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("#ramp button").forEach(x => x.classList.remove("on"));
-  b.classList.add("on"); ramp = +b.dataset.r;
-});
-
-function build(s) {
-  $("faults").innerHTML = s.faults.map(f => `<button onclick="inject('${f.id}')">${f.label}</button>`).join("");
-  s.faults.forEach(f => faultLabels[f.id] = f.label);
-  $("grid").innerHTML = s.channels.map((c, i) => `
-    <div class="ch" id="ch${i}"><div class="top"><span class="nm">${NAMES[c.name] || c.name}</span>
-      <span class="val" id="v${i}">--<small>${c.unit}</small></span></div>
-      <canvas id="cv${i}"></canvas>
-      <div class="foot"><span id="tw${i}">twin --</span><span id="zz${i}">z --</span></div>
-      <div class="bar"><i id="cu${i}"></i></div></div>`).join("");
-  built = true;
-}
-
-function logEv(msg, t) {
-  const d = document.createElement("div");
-  d.innerHTML = `<span>${t != null ? "T+" + fmtT(t) : new Date().toLocaleTimeString()}</span>${msg}`;
-  $("log").prepend(d);
-}
-
-function drawChannel(i, ch) {
-  const cv = $("cv" + i), dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
-  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  if (hist.length < 2) return;
-  const t1 = hist[hist.length - 1].t, t0 = Math.max(hist[0].t, t1 - WIN);
-  const pts = hist.filter(p => p.t >= t0);
-  const span = Math.max(t1 - t0, 1);
-  let lo = Infinity, hi = -Infinity;
-  pts.forEach(p => { const m = p.meas[i], q = p.pred[i], s = 3 * p.sigma[i];
-    lo = Math.min(lo, m, q - s); hi = Math.max(hi, m, q + s); });
-  const lim = [ch.lo, ch.hi].filter(v => v != null);
-  lim.forEach(v => { if (v > lo - (hi - lo) * 0.6 && v < hi + (hi - lo) * 0.6) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
-  const pad = (hi - lo) * 0.12 || 1; lo -= pad; hi += pad;
-  const X = t => (t - t0) / span * w, Y = v => h - (v - lo) / (hi - lo) * h;
-  // band
-  g.fillStyle = getComputedStyle(document.body).getPropertyValue("--band");
-  g.beginPath(); pts.forEach((p, k) => { const x = X(p.t), y = Y(p.pred[i] + 3 * p.sigma[i]); k ? g.lineTo(x, y) : g.moveTo(x, y); });
-  for (let k = pts.length - 1; k >= 0; k--) { const p = pts[k]; g.lineTo(X(p.t), Y(p.pred[i] - 3 * p.sigma[i])); }
-  g.closePath(); g.fill();
-  // redlines
-  g.setLineDash([4, 4]); g.strokeStyle = "#b8322a"; g.lineWidth = 1.2;
-  lim.forEach(v => { if (v >= lo && v <= hi) { g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(w, Y(v)); g.stroke(); } });
-  // twin
-  g.strokeStyle = "#5b6b86"; g.lineWidth = 1.6; g.setLineDash([5, 4]);
-  g.beginPath(); pts.forEach((p, k) => { const x = X(p.t), y = Y(p.pred[i]); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
-  // measured
-  g.setLineDash([]); g.strokeStyle = "#18191b"; g.lineWidth = 1.8;
-  g.beginPath(); pts.forEach((p, k) => { const x = X(p.t), y = Y(p.meas[i]); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
-}
-
-function drawHist(hv) {
-  const cv = $("hist"), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
-  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  const mx = Math.log10(Math.max(...hv, 1) + 1), bw = w / hv.length;
-  hv.forEach((v, k) => { const bh = Math.log10(v + 1) / mx * (h - 14);
-    g.fillStyle = k === 0 ? "#1f7a5c" : k < 4 ? "#7aa893" : "#b8322a";
-    g.fillRect(k * bw + 2, h - 12 - bh, bw - 4, bh); });
-  g.fillStyle = "#6b6f76"; g.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
-  g.fillText("0 µs", 2, h - 1); g.fillText("≥375 µs", w - 48, h - 1);
-}
-
-function update(s) {
-  if (!built) build(s);
-  $("os").textContent = s.os;
-  const H = s.health, D = s.diag;
-  $("c-t").textContent = fmtT(s.t); $("c-alt").textContent = `${Math.round(s.inputs.alt_m)} m`;
-  $("c-tas").textContent = `${Math.round(s.inputs.tas_ms * 1.944)} kt`; $("c-thr").textContent = `${Math.round(s.inputs.throttle * 100)}%`;
-  $("c-oat").textContent = `${s.inputs.oat_c.toFixed(0)}°C`;
-  $("c-warp").style.display = s.warp > 1 ? "" : "none"; $("c-w").textContent = `${s.warp}×`;
-
-  if (hist.length && H.t < hist[hist.length - 1].t - 1) { hist = []; logEv("New flight started", 0); }
-  if (H.t > 0 && (!hist.length || H.t > hist[hist.length - 1].t)) {
-    hist.push({ t: H.t, meas: H.meas, pred: H.pred, sigma: H.sigma });
-    if (hist.length > 1200) hist.shift();
-  }
-
-  // status
-  const lv = H.level, b = $("badge");
-  b.className = "badge lv-" + lv;
-  b.firstChild.nodeValue = lv === "CALIBRATING" ? "LEARNING" : lv;
-  $("badge-sub").textContent = lv === "CALIBRATING" ? `${Math.round(H.calib * 100)}%` : "";
-  $("learnwrap").style.display = lv === "CALIBRATING" ? "" : "none";
-  $("learn").style.width = `${H.calib * 100}%`;
-  const ch = s.channels, wn = H.worst >= 0 ? NAMES[ch[H.worst].name] : "—";
-  if (lv === "CALIBRATING") { $("headline").textContent = "Learning this engine";
-    $("subline").textContent = "The twin fits itself to this particular engine during run-up, take-off and climb."; }
-  else if (lv === "NOMINAL") { $("headline").textContent = "Engine matches its twin";
-    $("subline").textContent = "Every sensor is where the physics model says it should be."; }
-  else if (lv === "WATCH") { $("headline").textContent = `${wn} is drifting from the twin`;
-    $("subline").textContent = "Evidence is building. No limit is close yet."; }
-  else { $("headline").textContent = D.alive && D.cls !== "none" ? D.label : `${NAMES[ch[H.alert_ch]?.name] || wn} has left the twin`;
-    $("subline").textContent = H.redline_t < 0 ? "Every gauge is still inside its limits. A redline monitor would show nothing yet."
-                                                : "The redline alarm has now fired as well."; }
-  if (!D.alive) { $("diag").textContent = "diagnosis offline"; $("conf").style.width = "0"; }
-  else if (D.cls === "none") { $("diag").textContent = "—"; $("conf").style.width = "0"; }
-  else { $("diag").textContent = `${D.label}`; $("conf").style.width = `${D.confidence * 100}%`; }
-  if (D.alive && D.ttl_s > 0 && lv !== "CALIBRATING" && lv !== "NOMINAL") {
-    $("ttl").textContent = `~${fmtT(D.ttl_s)} min`; $("ttl-ch").textContent = `${NAMES[ch[D.ttl_ch].name]} reaches its limit`;
-  } else { $("ttl").textContent = "—"; $("ttl-ch").textContent = ""; }
-  $("worst").textContent = lv === "CALIBRATING" ? "—" : wn;
-  $("score").textContent = lv === "CALIBRATING" ? "" : lv === "ALERT" ? `alert raised at T+${fmtT(H.alert_t)}` : `evidence ${(H.score * 100).toFixed(0)}% of alert`;
-
-  // channels
-  ch.forEach((c, i) => {
-    const el = $("ch" + i);
-    $("v" + i).firstChild.nodeValue = H.meas[i].toFixed(DEC[c.name]);
-    $("tw" + i).textContent = `twin ${H.pred[i].toFixed(DEC[c.name])}`;
-    $("zz" + i).textContent = lv === "CALIBRATING" ? "learning" : `z ${H.z[i] >= 0 ? "+" : ""}${H.z[i].toFixed(1)}`;
-    const cu = Math.min(1, Math.abs(H.cusum[i]));
-    const bar = $("cu" + i); bar.style.width = `${cu * 100}%`;
-    bar.style.background = cu >= 1 ? "var(--alert)" : cu >= 0.5 ? "var(--watch)" : "var(--ok)";
-    el.className = "ch" + ((H.redline_now >> i) & 1 || (lv === "ALERT" && i === H.alert_ch) ? " hot" : cu >= 0.5 ? " warm" : "");
-    drawChannel(i, c);
-  });
-
-  // race
-  const tr = s.truth, on = tr.fault !== "none" && tr.onset_t >= 0;
-  const span = 600;
-  const elapsed = on ? s.t - tr.onset_t : 0;
-  const nT = on && H.alert_t >= tr.onset_t ? H.alert_t - tr.onset_t : null;
-  const rT = on && H.redline_t >= tr.onset_t ? H.redline_t - tr.onset_t : null;
-  const lane = (f, l, v) => { $(f).style.width = `${Math.min(1, (v ?? elapsed) / span) * 100}%`;
-    $(f).style.opacity = v != null ? 1 : 0.35; $(l).textContent = on ? (v != null ? `+${fmtT(v)}` : `… ${fmtT(elapsed)}`) : "waiting"; };
-  lane("f-n", "l-n", nT); lane("f-r", "l-r", rT);
-  if (!on) $("lead").innerHTML = H.alert_t >= 0 ? "Nadi alerted with no injected fault (false alarm)." : "Inject a fault to start the race.";
-  else if (nT != null && rT != null) $("lead").innerHTML = `Nadi warned <b>${fmtT(rT - nT)}</b> min before the redline.`;
-  else if (nT != null) $("lead").innerHTML = `Nadi has warned. Redline still silent for <b>${fmtT(elapsed - nT)}</b>.`;
-  else $("lead").innerHTML = "Fault growing. Neither has fired yet.";
-  $("truth").textContent = on ? `Ground truth (hidden from the twin): ${labelOf(tr.fault)}, severity ${Math.round(tr.severity * 100)}%` : "";
-
-  // processes
-  $("procs").innerHTML = s.procs.map(p => `<tr id="p-${p.name}"><td class="mono">${p.name}</td><td class="mono">${p.pid}</td>
-     <td class="mono">${p.restarts}</td><td>${p.restarts ? `${p.reason}, ${fmtT(p.since_restart_s)} ago` : "—"}</td></tr>`).join("");
-  $("diagsched").textContent = `nadi_diag: ${D.policy}${D.policy === "SCHED_SPORADIC" ? `, ${D.budget_ms} ms per ${D.period_ms} ms` : ""}` +
-     (D.chaos === 1 ? " · spinning the CPU now" : D.chaos === 2 ? " · hung, waiting for watchdog" : "") +
-     (!D.alive ? " · NOT RUNNING" : "");
-
-  // rt
-  const R = s.rt;
-  $("rt-pol").textContent = `${R.policy} ${R.prio}`; $("rt-timer").textContent = R.timer;
-  $("rt-per").textContent = `${(R.period_min/1000).toFixed(3)} / ${(R.period_avg/1000).toFixed(3)} / ${(R.period_max/1000).toFixed(3)} ms`;
-  $("rt-miss").textContent = `${R.misses}`; $("rt-exec").textContent = `${R.exec_avg.toFixed(1)} µs avg, ${R.exec_max.toFixed(0)} max`;
-  $("rt-loops").textContent = R.loops.toLocaleString();
-  drawHist(R.hist);
-
-  // events
-  if (!last) {
-    if (H.alert_t >= 0) logEv(`Nadi alert on ${NAMES[ch[H.alert_ch].name]}`, H.alert_t);
-    if (H.redline_t >= 0) logEv(`Redline alarm: ${NAMES[ch[H.redline_ch].name]}`, H.redline_t);
-    logEv("Dashboard connected", H.t);
-  }
-  if (last) {
-    const L = last.health;
-    if (L.level !== H.level) logEv(`Health: ${L.level} → ${H.level}${H.level === "ALERT" ? ` (${NAMES[ch[H.alert_ch]?.name] || ""})` : ""}`, H.t);
-    if (L.redline_t < 0 && H.redline_t >= 0) logEv(`Redline alarm: ${NAMES[ch[H.redline_ch].name]}`, H.t);
-    if (last.diag.cls !== D.cls && D.cls !== "none") logEv(`Diagnosis: ${D.label} (${Math.round(D.confidence * 100)}%)`, H.t);
-    s.procs.forEach((p, k) => { if (p.restarts > last.procs[k].restarts) { logEv(`${p.name} restarted: ${p.reason}`, H.t);
-      const row = $("p-" + p.name); if (row) row.classList.add("flash"); } });
-    if (last.truth.fault !== tr.fault && tr.fault === "none") logEv("Engine repaired", H.t);
-  }
-  last = s;
-}
-
-async function loadHistory() {
-  try { const r = await fetch("/api/history"); const h = await r.json(); if (h.length) hist = h; } catch (e) {}
-}
-
-async function connect() {
-  if (!hist.length) await loadHistory();
-  const es = new EventSource("/api/stream");
-  es.onopen = () => { $("dot").className = "dot on"; $("conn").textContent = "live"; };
-  es.onmessage = e => { try { update(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-  es.onerror = () => { $("dot").className = "dot"; $("conn").textContent = "reconnecting"; es.close(); setTimeout(connect, 1500); };
-}
-connect();
-</script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

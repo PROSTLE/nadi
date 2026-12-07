@@ -2,7 +2,7 @@
  * nadi_bridge - ground-station link (lowest priority).
  *
  * A tiny HTTP server: serves the dashboard and streams Nadi's state.
- *   GET  /                 dashboard (web/index.html)
+ *   GET  /                 dashboard (web/index.html); other files under web/ as static assets
  *   GET  /api/state        one JSON snapshot
  *   GET  /api/history      last 10 minutes at 1 Hz (measured, twin, sigma)
  *   GET  /api/stream       Server-Sent Events, 5 per second
@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #ifndef MSG_NOSIGNAL
@@ -147,6 +148,7 @@ static char *snapshot(void)
     jarr(&b, "pred", h.pred, NADI_NCH, "%.3f"); jprintf(&b, ",");
     jarr(&b, "sigma", h.sigma, NADI_NCH, "%.4f"); jprintf(&b, ",");
     jarr(&b, "z", h.z, NADI_NCH, "%.3f"); jprintf(&b, ",");
+    jarr(&b, "zf", h.zf, NADI_NCH, "%.3f"); jprintf(&b, ",");
     double cs[NADI_NCH];
     for (int c = 0; c < NADI_NCH; c++) cs[c] = (h.cpos[c] - h.cneg[c]) / NADI_CUSUM_H;
     jarr(&b, "cusum", cs, NADI_NCH, "%.3f");
@@ -228,6 +230,31 @@ static const char *qparam(const char *q, const char *key, char *out, size_t cap)
     return out;
 }
 
+static const char *mime_of(const char *name)
+{
+    const char *e = strrchr(name, '.');
+    if (!e) return "application/octet-stream";
+    if (!strcmp(e, ".html")) return "text/html; charset=utf-8";
+    if (!strcmp(e, ".js") || !strcmp(e, ".mjs")) return "text/javascript; charset=utf-8";
+    if (!strcmp(e, ".css")) return "text/css; charset=utf-8";
+    if (!strcmp(e, ".json")) return "application/json";
+    if (!strcmp(e, ".svg")) return "image/svg+xml";
+    if (!strcmp(e, ".png")) return "image/png";
+    if (!strcmp(e, ".woff2")) return "font/woff2";
+    return "application/octet-stream";
+}
+
+/* Any file under the web directory, no "..", no hidden files. */
+static int static_ok(const char *url)
+{
+    size_t L = strlen(url);
+    if (url[0] != '/' || L < 2 || url[L - 1] == '/' || strstr(url, "//") || strstr(url, "..") || strstr(url, "/.")) return 0;
+    for (const char *p = url; *p; p++)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') ||
+              *p == '/' || *p == '.' || *p == '_' || *p == '-')) return 0;
+    return 1;
+}
+
 static void serve_file(int fd, const char *name, const char *type)
 {
     char path[700];
@@ -248,7 +275,18 @@ static void *client(void *arg)
 {
     int fd = (int)(intptr_t)arg;
     char req[2048];
-    ssize_t n = recv(fd, req, sizeof req - 1, 0);
+    /* Read until the end of the request headers: through an ssh tunnel or a slow
+       link the request can arrive in several pieces. */
+    struct timeval tv = { 5, 0 };
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    ssize_t n = 0;
+    while (n < (ssize_t)sizeof req - 1) {
+        ssize_t k = recv(fd, req + n, sizeof req - 1 - n, 0);
+        if (k <= 0) break;
+        n += k;
+        req[n] = 0;
+        if (strstr(req, "\r\n\r\n")) break;
+    }
     if (n <= 0) { close(fd); return NULL; }
     req[n] = 0;
     char method[8] = {0}, url[512] = {0};
@@ -305,6 +343,8 @@ static void *client(void *arg)
     } else if (!strcmp(url, "/api/reset")) {
         SHM_WRITE(g_shm, cmd, g_shm->cmd.reset_seq++);
         reply(fd, 200, "application/json", "{\"ok\":true}", 11);
+    } else if (!strcmp(method, "GET") && static_ok(url)) {
+        serve_file(fd, url + 1, mime_of(url));
     } else {
         reply(fd, 404, "text/plain", "not found\n", 10);
     }
