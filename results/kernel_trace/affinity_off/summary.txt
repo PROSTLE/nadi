@@ -1,0 +1,18 @@
+Kernel trace: 8.00 s on 2 CPUs (3.30 GHz cycle counter)
+Nadi processes found: nadi_bridge (pid 6787100), nadi_diag (pid 6787098), nadi_engine (pid 6787099), nadi_super (pid 6774808), nadi_twin (pid 6787097)
+
+process        CPU time   share  CPUs   priorities (share of its CPU time)
+nadi_twin         33.6ms    0.4%  0,1    60: 100.0%
+nadi_engine       28.3ms    0.4%  0,1    55: 100.0%
+nadi_diag       7044.9ms   88.1%  0,1    5: 82.7%, 20: 17.3%
+nadi_bridge        8.2ms    0.1%  0,1    10: 100.0%
+nadi_super         3.9ms    0.0%  0,1    40: 100.0%
+
+twin timer pulses: 799, period mean 9999.4 us, min 8219.2, max 11663.4, worst |period-10 ms| 1780.8 us
+twin READY->RUNNING latency: median 104.5 us, p99 307.1 us, max 1830.7 us (n=816)
+diag at priority >= 20: 17.3% of its CPU time (sporadic budget 20 ms / 100 ms = 20%)
+
+Nadi user events in the kernel trace: log line x1, twin loop x799, diag run x3, diag hog slice x1511
+
+dashboard trace (same run): diag at priority >= 20 for 17.6% of its hog time
+dashboard trace: twin period mean 9999.6 us, max 11902 us; CPUs [0, 1]

@@ -12,6 +12,11 @@
  *                      its priority or attaching new paths
  *   rt_dev_start    -> a resource manager: a path under /dev that any tool
  *                      can open/read/write (cat, echo, the autopilot)
+ *   rt_spawn        -> posix_spawn() with a CPU runmask (processor affinity)
+ *                      and a security-policy type for the child
+ *   rt_kev*         -> TraceEvent() user events: Nadi's own events appear in
+ *                      the QNX System Profiler next to the kernel's
+ *                      (capture with `tracelogger`)
  * On Linux they fall back to POSIX equivalents (or do nothing), so the same
  * code can be developed and tested on a laptop.
  */
@@ -38,6 +43,29 @@ void rt_log(int warn, const char *fmt, ...) __attribute__((format(printf, 2, 3))
 const char *rt_policy_name(int policy);
 void rt_lock_memory(void);
 void rt_drop_abilities(void);
+
+/* CPUs. rt_cpu_now() is the CPU this thread is running on. */
+int  rt_cpu_count(void);
+int  rt_cpu_now(void);
+
+/* Start a program. runmask: bit n = may run on CPU n (0 = any CPU).
+   sectype: security-policy type name for the child, used only when a QNX
+   security policy is in force (NULL = inherit). prio > 0: the child starts at
+   this priority instead of inheriting the parent's, so a low-priority child
+   never holds a priority it is not allowed to use. Returns the pid or -1. */
+int  rt_spawn(const char *path, char *const argv[], uint64_t runmask, const char *sectype, int prio);
+int  rt_secpol_active(void);                    /* 1 if a policy is loaded */
+
+/* QNX System Profiler user events (no-ops elsewhere). Codes 0..1023. */
+enum {
+    KEV_LOG = 1,            /* string: every rt_log() line          */
+    KEV_TWIN_LOOP = 100,    /* a = execution us, b = health level   */
+    KEV_DIAG_RUN = 110,     /* a = fault class, b = priority        */
+    KEV_DIAG_HOG = 111,     /* a = priority now, b = slice us       */
+    KEV_SUPER_RESTART = 120,/* a = process index, b = new pid       */
+    KEV_ENGINE_FAULT = 130  /* a = fault id (-1 clear), b = ramp s  */
+};
+void rt_kev(int code, int a, int b);
 
 /* Periodic activation. */
 struct rt_timer;

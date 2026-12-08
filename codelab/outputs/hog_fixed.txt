@@ -1,0 +1,2 @@
+hog: channel _NTO_CHF_FIXED_PRIORITY, spinning for 5 s
+hog: ran 22% of its time at priority 20 and 78% at priority 5 (budget: 20%)

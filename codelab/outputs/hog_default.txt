@@ -1,0 +1,2 @@
+hog: channel default, spinning for 5 s
+hog: ran 96% of its time at priority 20 and 4% at priority 5 (budget: 20%)

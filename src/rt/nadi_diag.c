@@ -101,9 +101,47 @@ int main(void)
                 int cp = rt_current_prio();
                 if (now - s0 >= 5000000ull || cp != sp) {
                     nadi_trace(shm, TR_DIAG, sp, TRK_HOG, s0, now, 0);
+                    rt_kev(KEV_DIAG_HOG, sp, (int)((now - s0) / 1000));
                     s0 = now; sp = cp;
                 }
             }
+            SHM_WRITE(shm, diag, shm->diag.chaos_active = 0);
+        }
+
+        if (chaos == CHAOS_ESCALATE) {
+            /* A compromised or buggy diagnosis tries to take the CPU from the
+               sensor bus and the twin by raising itself to FIFO 62. Whether the
+               OS allows it is decided by the abilities it dropped at start-up
+               and, on the hardened image, by procnto -P (the highest priority an
+               unprivileged process may use) and the security policy. */
+            const int want = 62;
+            int rc = rt_set_fifo(want);
+            int got = rt_current_prio();
+            SHM_WRITE(shm, diag, {
+                shm->diag.chaos_active = 3;
+                shm->diag.esc_req = want; shm->diag.esc_got = got; shm->diag.esc_err = rc;
+                shm->diag.esc_seq++;
+            });
+            if (got >= want)
+                rt_log(1, "chaos: escalation to priority %d GRANTED - spinning 5 s above the sensor bus", got);
+            else
+                rt_log(0, "chaos: escalation to priority %d refused (%s), running at %d - spinning 5 s",
+                       want, rc ? strerror(rc) : "clamped", got);
+            uint64_t end = rt_now_ns() + 5000000000ull, s0 = rt_now_ns();
+            volatile double x = 1.0;
+            while (rt_now_ns() < end) {
+                x = x * 1.0000001 + 1e-9;
+                uint64_t now = rt_now_ns();
+                __atomic_store_n(&shm->diag_heartbeat_ns, now, __ATOMIC_RELEASE);
+                if (now - s0 >= 5000000ull) {
+                    int cp = rt_current_prio();
+                    nadi_trace(shm, TR_DIAG, cp, TRK_HOG, s0, now, 1);
+                    rt_kev(KEV_DIAG_HOG, cp, (int)((now - s0) / 1000));
+                    s0 = now;
+                }
+            }
+            /* lowering a priority needs no privilege: back to the sporadic server */
+            rt_set_sporadic(DIAG_PRIO, DIAG_LOW_PRIO, BUDGET_MS, PERIOD_MS);
             SHM_WRITE(shm, diag, shm->diag.chaos_active = 0);
         }
 
@@ -138,7 +176,9 @@ int main(void)
             shm->diag.budget_ms = BUDGET_MS;
             shm->diag.period_ms = PERIOD_MS;
         });
-        nadi_trace(shm, TR_DIAG, rt_current_prio(), TRK_RUN, t_run, rt_now_ns(), (uint32_t)g.cls);
+        int cp = rt_current_prio();
+        nadi_trace(shm, TR_DIAG, cp, TRK_RUN, t_run, rt_now_ns(), (uint32_t)g.cls);
+        rt_kev(KEV_DIAG_RUN, g.cls, cp);
     }
     return 0;
 }

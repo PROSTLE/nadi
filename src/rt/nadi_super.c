@@ -10,7 +10,14 @@
  * the diagnosis are ordinary processes with separate address spaces, so a
  * crash in one cannot corrupt another, and a restart takes milliseconds.
  *
- *   nadi_super [-d web_dir] [-p port] [-s engine_seed] [-w warp]
+ * Each child is spawned with:
+ *   - a CPU runmask: on a machine with 2+ CPUs the twin gets the last CPU to
+ *     itself and everything else Nadi runs is kept off it (-a off disables);
+ *   - a security-policy type (nadi_twin_t, nadi_diag_t, ...). When the QNX
+ *     image loads qnx/nadi.secpol, each process gets only the abilities its
+ *     type allows; without a policy this does nothing.
+ *
+ *   nadi_super [-d web_dir] [-p port] [-s engine_seed] [-w warp] [-a on|off]
  */
 #define _GNU_SOURCE
 #include "nadi_shm.h"
@@ -25,7 +32,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-extern char **environ;
 
 static char g_dir[512];
 static char *g_args[NADI_NPROC][8];
@@ -34,14 +40,19 @@ static int g_hb_killed;
 static volatile sig_atomic_t g_stop;
 static void on_sig(int s) { (void)s; g_stop = 1; }
 
+static uint64_t g_mask[NADI_NPROC];
+static const char *const g_type[NADI_NPROC] = { "nadi_engine_t", "nadi_twin_t", "nadi_diag_t", "nadi_bridge_t" };
+
 static int launch(int i)
 {
     char path[640];
     snprintf(path, sizeof path, "%s/%s", g_dir, nadi_proc_name[i]);
     g_args[i][0] = path;
-    pid_t pid;
-    int rc = posix_spawn(&pid, path, NULL, NULL, g_args[i], environ);
-    if (rc != 0) { fprintf(stderr, "nadi_super: cannot start %s: %s\n", path, strerror(rc)); return -1; }
+    /* every child starts at priority 10 and takes its own priority itself:
+       the twin and the sensor bus raise theirs (their security types allow
+       it), the diagnosis and the ground link never hold more than they need */
+    int pid = rt_spawn(path, g_args[i], g_mask[i], g_type[i], 10);
+    if (pid < 0) rt_log(1, "cannot start %s: %s", path, strerror(errno));
     return pid;
 }
 
@@ -58,11 +69,13 @@ static void note_restart(int i, const char *why)
 int main(int argc, char **argv)
 {
     const char *web = NULL, *port = "8080", *seed = "42", *warp = "8";
+    int affinity = 1;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-d") && i + 1 < argc) web = argv[++i];
         else if (!strcmp(argv[i], "-p") && i + 1 < argc) port = argv[++i];
         else if (!strcmp(argv[i], "-s") && i + 1 < argc) seed = argv[++i];
         else if (!strcmp(argv[i], "-w") && i + 1 < argc) warp = argv[++i];
+        else if (!strcmp(argv[i], "-a") && i + 1 < argc) affinity = strcmp(argv[++i], "off") != 0;
     }
     rt_log_open("nadi_super");
     char self[512];
@@ -80,6 +93,27 @@ int main(int argc, char **argv)
     if (!g_shm) { perror("nadi_super: shm"); return 1; }
     SHM_WRITE(g_shm, sup, g_shm->sup.start_wall = rt_wall_s());
     rt_set_fifo(40);
+
+    /* CPU plan: twin alone on the last CPU, the rest of Nadi on the others */
+    int ncpu = rt_cpu_count();
+    if (affinity && ncpu >= 2) {
+        uint64_t all = ncpu >= 64 ? ~0ull : (1ull << ncpu) - 1;
+        uint64_t twin = 1ull << (ncpu - 1);
+        for (int i = 0; i < NADI_NPROC; i++) g_mask[i] = all & ~twin;
+        g_mask[P_TWIN] = twin;
+    }
+    int secpol = rt_secpol_active();
+    SHM_WRITE(g_shm, sup, {
+        g_shm->sup.ncpu = ncpu;
+        g_shm->sup.secpol = secpol;
+        for (int i = 0; i < NADI_NPROC; i++) {
+            g_shm->sup.runmask[i] = g_mask[i];
+            snprintf(g_shm->sup.sectype[i], sizeof g_shm->sup.sectype[i], "%s", secpol ? g_type[i] : "-");
+        }
+    });
+    rt_log(0, "%d CPUs, twin runmask 0x%llx, others 0x%llx, security policy %s", ncpu,
+           (unsigned long long)g_mask[P_TWIN], (unsigned long long)g_mask[P_DIAG],
+           secpol ? "IN FORCE (typed children)" : "not loaded");
 
     static char *eng[] = { NULL, "-s", NULL, "-w", NULL, NULL };
     eng[2] = (char *)seed; eng[4] = (char *)warp;
@@ -119,6 +153,7 @@ int main(int argc, char **argv)
                 uint64_t t_re = rt_now_ns();
                 pid[i] = launch(i);
                 note_restart(i, why);
+                rt_kev(KEV_SUPER_RESTART, i, pid[i]);
                 nadi_trace(g_shm, TR_SUPER, my_prio, TRK_RESTART, t_re, rt_now_ns(), (uint32_t)i);
                 SHM_WRITE(g_shm, sup, g_shm->sup.pid[i] = pid[i]);
             }

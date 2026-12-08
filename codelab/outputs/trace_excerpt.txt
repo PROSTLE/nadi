@@ -1,0 +1,6 @@
+t:0xaa739e210daf CPU:01 THREAD          :THREADY            pid:1 tid:1 priority:0 policy:1
+t:0xaa739e211a93 CPU:01 THREAD          :THREADY            pid:1 tid:2 priority:0 policy:1
+t:0xaa739e30f3a4 CPU:01 THREAD          :THREADY            pid:7704600 tid:4 priority:10 policy:2
+t:0xaa739e32c858 CPU:01 THREAD          :THREADY            pid:7704600 tid:3 priority:10 policy:2
+t:0xaa739e337304 CPU:01 THREAD          :THREADY            pid:7704600 tid:3 priority:10 policy:2
+t:0xaa739e39a59c CPU:00 THREAD          :THREADY            pid:1 tid:3 priority:255 policy:8

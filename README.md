@@ -7,7 +7,12 @@ the real engine, every 10 ms. When the sensors start to disagree with the physic
 Nadi warns minutes before any gauge reaches its redline, names the fault, and
 estimates how long until a limit is reached.
 
-QNX Global Hackathon 2026 · Category: **Automotive & Mobility** (aerial mobility)
+QNX Global Hackathon 2026 · Category: **Robotics & Medical** (real-time systems where timing, safety and reliability are critical)
+
+**Try it without installing anything:** the dashboard plays back a flight and a scheduler trace
+recorded on QNX 8.0 at **https://prostle.github.io/nadi/** · Why it matters, with sources:
+[`docs/impact.md`](docs/impact.md) · QNX codelab written from this project:
+[`codelab/`](codelab/qnx-sporadic-budget-trace/qnx-sporadic-budget-trace.md)
 
 ---
 
@@ -115,15 +120,18 @@ particular reflects distinct simulated signatures, not field accuracy.
 | Timer → **pulse** → `MsgReceivePulse()` | the twin is activated by a kernel timer every 10 ms, not by sleeping | `src/rt/rt.c` `rt_timer_start`, `rt_timer_wait` |
 | `SCHED_FIFO` + `mlockall` | the twin is the highest-priority work on the box | `src/rt/nadi_twin.c` `main` |
 | **`SCHED_SPORADIC`** | diagnosis gets 20 ms of CPU per 100 ms, then drops to priority 5. QNX 8.0 has no adaptive partitioning scheduler; the sporadic server is how Nadi caps an untrusted workload | `src/rt/rt.c` `rt_set_sporadic`, `src/rt/nadi_diag.c` |
+| `_NTO_CHF_FIXED_PRIORITY` | timer channels do not inherit pulse priority. Without it, diag's own priority-20 timer pulses lifted a CPU-hogging diag back to 20 after its sporadic budget ran out (97 % of the time at 20 instead of ~20 %). Found with the scheduler trace; written up as a [codelab](codelab/qnx-sporadic-budget-trace/qnx-sporadic-budget-trace.md) | `src/rt/rt.c` `rt_timer_start` |
+| **CPU runmask** (processor affinity) | the supervisor spawns the twin with a runmask for the last CPU and keeps every other Nadi process off it. Kernel trace, during a CPU hog: twin wake-up latency median **18 µs** (p99 117 µs) pinned vs **104 µs** (p99 307 µs) unpinned | `src/rt/rt.c` `rt_spawn` (`pthread_spawnattr_setrunmask_np`), `src/rt/nadi_super.c` |
 | **Resource managers** | `/dev/nadi/health` (read the twin's verdict with `cat`), `/dev/nadi/fault` (inject a fault with `echo`) | `src/rt/rt.c` `rt_dev_start`, `dev_read`, `dev_write` |
 | Message-passing priority inheritance | a low-priority `cat /dev/nadi/health` is served at the reader's priority, never the twin's | `src/rt/rt.c` `rt_dev_start` |
-| `procmgr_ability()` | after start-up the twin and diag lock themselves out of raising priority or attaching paths | `src/rt/rt.c` `rt_drop_abilities` |
+| **Kernel event trace** (`tracelogger`, `TraceEvent` user events) | every Nadi log line and every twin cycle, diag run and restart is also a System Profiler user event, so a `.kev` capture shows why the timeline changed. `qnx/kernel_trace.sh` captures a trace during a CPU hog and `tools/kev_analyze.py` checks the dashboard's numbers against the kernel's: diag at priority 20 for 21.3 % of its time (kernel) vs 21.4 % (dashboard) | `src/rt/rt.c` `rt_kev`, `qnx/kernel_trace.sh`, `results/kernel_trace/` |
+| **Security policy** (`secpol`) | on the hardened image every Nadi process runs as its own type (`nadi_twin_t`, `nadi_diag_t`, ...); the policy was generated with `secpolgenerate`, reviewed and enforced. The diagnosis type may not exceed priority 20 or attach any path; even root cannot start a program as the twin's type | `qnx/secpol/nadi.secpol`, `src/rt/rt.c` `rt_spawn` (`secpol_posix_spawnattr_settypeid`) |
+| `procnto -P 21s` | on the hardened image only processes holding the priority ability may run above 20 (see *Hardening* below for why this is needed) | `qnx/hardened_image.sh` |
+| `procmgr_ability()` | after start-up each process denies and locks its own ability to change priority above the unprivileged maximum and to attach paths | `src/rt/rt.c` `rt_drop_abilities` |
 | Microkernel process isolation | crash, hang or CPU-hog the diagnosis from the dashboard: the twin keeps its 10 ms cadence; `nadi_super` restarts the process (heartbeat watchdog for hangs) | `src/rt/nadi_super.c`, `src/rt/nadi_diag.c` |
-| Shared-memory **execution trace** | every process logs each activation (start, end, the priority it actually ran at, from `sched_curpriority`) into a lock-free ring; the dashboard's scheduler view and the chaos campaign are built on it | `src/rt/nadi_shm.h` `nadi_trace`, `src/rt/nadi_bridge.c` `/api/trace` |
-| `_NTO_CHF_FIXED_PRIORITY` | timer channels do not inherit pulse priority. The trace showed that without it, diag's own priority-20 timer pulses lifted a CPU-hogging diag back to 20 after its sporadic budget ran out (97 % of the time at 20 instead of ~20 %) | `src/rt/rt.c` `rt_timer_start` |
+| Shared-memory **execution trace** | every process logs each activation (start, end, the priority it actually ran at, from `sched_curpriority`, and the CPU) into a lock-free ring; the dashboard's scheduler view and the chaos campaign are built on it | `src/rt/nadi_shm.h` `nadi_trace`, `src/rt/nadi_bridge.c` `/api/trace` |
 | **slog2** system logger | health transitions, redlines, diagnoses, fault injections, restarts and chaos events go to the QNX system log: `slog2info \| grep nadi_` | `src/rt/rt.c` `rt_log_open`, `rt_log` |
-| Security policy | per-process least-privilege types (template, see status in file) | `qnx/nadi.secpol` |
-| Boot integration | health unit starts with the board | `qnx/post_startup.sh.snippet` |
+| Boot integration | on the hardened image Nadi is in the data partition and starts from `post_startup.sh`: power on, health unit running, no login | `qnx/hardened_image.sh` |
 
 **Check it yourself:** with the VM running, `qnx/verify_on_target.sh` collects `pidin` priorities and
 policies, `/dev/nadi` reads and writes, `slog2info`, the live trace and a 1,000-mission run of
@@ -131,6 +139,94 @@ policies, `/dev/nadi` reads and writes, `slog2info`, the live trace and a 1,000-
 
 The twin measures its own wake-up period every tick and publishes min/avg/max and a
 histogram, so the timing claim is checked on the target rather than asserted.
+
+### Hardening, measured (8 Dec 2026)
+
+**A hole we found in our own claim.** Earlier versions of this README said the
+diagnosis process "locks itself out of raising its priority". The escalation test
+(`tools/escalate_test.py`, also the **Escalate** button in the dashboard) told
+`nadi_diag` to raise itself to FIFO 62, above the sensor bus (55) and the twin (60).
+On the stock QNX image it succeeded: dropping `PROCMGR_AID_PRIORITY` only stops a
+process from going above the *unprivileged maximum*, which is 63 by default.
+
+The hardened image (`qnx/hardened_image.sh secure`) closes it with two QNX
+mechanisms: `procnto -P 21s` makes every priority above 20 privileged, and the
+security policy gives each Nadi type only the priority range it needs.
+
+| Same test, same build | Stock image | Hardened image (policy enforced) |
+|---|---|---|
+| `nadi_diag` asked for priority 62, ran at | **62** | **20** (clamped) |
+| Longest gap between sensor-bus frames (normally 10 ms) | **5,001 ms** | 11 ms |
+| Twin cycles with no new sensor frame | 499 | 2 |
+| Twin's worst period | 11.6 ms | 11.3 ms |
+
+The twin itself kept its 10 ms beat in both cases because it has a CPU of its own
+(runmask); what the attack starved on the stock image was the sensor bus that feeds
+it. Raw results: [`results/escalation/`](results/escalation/).
+
+What else the hardened image shows ([`docs/qnx_hardened_evidence.txt`](docs/qnx_hardened_evidence.txt)):
+the policy is loaded and immutable (`secpol -Q`), Nadi starts at boot with each
+process as its own type (`pidin -f an_`), `secpol -f capability -t nadi_diag_t` shows
+priority 0-20 and a single channel connection (the system logger), `on -T nadi_twin_t`
+is refused even for root, and `nadi_super` still restarts a crashed or hung
+`nadi_diag` under the policy.
+
+How the policy was made: `qnx/hardened_image.sh open` boots with `secpolgenerate`,
+`qnx/secpol_exercise.sh` drives Nadi through normal use and every chaos test, and the
+generated policy ([`qnx/secpol/generated.secpol`](qnx/secpol/generated.secpol)) is
+reviewed into [`qnx/secpol/nadi.secpol`](qnx/secpol/nadi.secpol). The review mattered:
+generation records what *happened*, so it had learned `priority:0-62` for
+`nadi_diag_t` from the escalation test itself. Two lessons from building the image:
+children must be spawned at a low priority (`rt_spawn`) or they inherit the
+supervisor's priority and need privileges they never use, and the image runs
+without USB (`--usb=no`), because under a policy io-sock's USB module kept
+attaching and detaching and took the network down.
+
+### Kernel trace vs the dashboard (`qnx/kernel_trace.sh`, `qnx/ab_affinity.sh`)
+
+8-second `tracelogger` captures during a diagnosis CPU hog on the development VM,
+analysed by `tools/kev_analyze.py` ([`results/kernel_trace/`](results/kernel_trace/)):
+
+| | Twin pinned to CPU 1 (default) | Twin free to run on any CPU |
+|---|---|---|
+| CPUs the twin ran on (kernel) | 1 only | 0 and 1 |
+| Twin timer pulses, mean period | 800, 10.000 ms | 799, 9.999 ms |
+| Twin "ready" to "running", median / p99 / max | **18 µs** / 117 µs / 569 µs | 104 µs / 307 µs / 1,831 µs |
+| `nadi_diag` time at priority 20: kernel / dashboard | 21.3 % / 21.4 % | 17.3 % / 17.6 % |
+
+One run each, in a VM: the absolute numbers include the hypervisor, the comparison
+is the point. The dashboard's own trace agrees with the kernel's to within 0.3
+percentage points. Open the `.kev.gz` files (gunzip) in the QNX Momentics System
+Profiler to see Nadi's user events on the kernel timeline.
+
+### Does the physics twin earn its place? (`make baseline`)
+
+The same detector and classifier, with the twin's prediction replaced by a model
+*learned* from 300 healthy flights of 300 different engines, on the same 1,000 test
+missions ([`results/baseline/summary.md`](results/baseline/summary.md)):
+
+| Monitor | False alerts, 125 healthy flights | Faults detected (875) | Fault named at the alert |
+|---|---|---|---|
+| **Nadi physics twin** | **0** | **875** | **100 %** |
+| Neural network (17-64-8), same threshold | 106 | 823 | 96.6 % |
+| Neural network, threshold ×8 | 33 | 862 | |
+| Ridge regression, same threshold | 125 | 720 | 95.0 % |
+| Redline (fixed limits) | 0 | 571 | |
+| Classifier on raw sensor readings, no model | | | 94.4 % |
+
+The learned models fit healthy flights well (R² 0.69 to 0.999 per channel on
+held-out flights), but their errors depend on flight conditions in ways a per-engine
+calibration in the first 7 minutes cannot remove, so they keep crossing the alert
+threshold in cruise. In this simulator the plant shares the twin's physics (with 3 %
+parameter spread and two unmodelled effects), which favours the twin; on real engine
+data the gap may be smaller.
+
+### 64-bit ARM
+
+`make TARGET=qnx ARCH=aarch64le` builds every process for the Raspberry Pi
+architecture ([`docs/qnx_arm_evidence.txt`](docs/qnx_arm_evidence.txt)). It has not run
+yet: this SDP has no aarch64 QEMU board support. `qnx/arm_check.sh` boots an aarch64
+VM and compares the results with the x86 build once that support is installed.
 
 ## Build and run
 
@@ -172,6 +268,15 @@ Timing figures from a VM are not real-hardware evidence: the guest shares the
 host CPU with Windows. What the VM does show faithfully is isolation: crash, hang
 or CPU-hog the diagnosis process and compare the twin's timing before and after.
 
+The hardened image runs next to the development VM, its dashboard on port 8081:
+
+```sh
+qnx/hardened_image.sh secure     # build and boot it with qnx/secpol/nadi.secpol enforced
+qnx/verify_hardened.sh           # evidence -> docs/qnx_hardened_evidence.txt
+python3 tools/escalate_test.py http://127.0.0.1:8081    # the escalation test
+qnx/kernel_trace.sh 8            # kernel trace on the development VM
+```
+
 ### On a Raspberry Pi 4/5 (optional)
 
 ```sh
@@ -200,7 +305,7 @@ from the live stream that `nadi_bridge` serves from QNX shared memory. Keys 1 to
 | 2 Engine | Procedural 3D turbocharged flat-four: propeller, crank and turbo speeds, head and exhaust heat, oil / coolant / exhaust / fuel flows, sensor tags with twin values, suspect part in red. X-ray (pistons, rods, combustion; a misfire skips cylinder 3), exploded view, click any part |
 | 3 Twin | Anomaly ranking: one horizon band per sensor (last 4 min of deviation, folded in 3σ layers), sorted by accumulated evidence. Focus chart of the selected sensor with the twin's ±3σ prediction band, redline and the first anomaly. Residual fingerprint radar against the learned profile of the diagnosed fault. 3D residual terrain |
 | 4 Learning | 3D fault space (PCA of 74,012 training samples) with the live engine moving into the cluster of its cause; **why this diagnosis**: each feature's weight × value contribution to the winning class; model card with training curves; live class probabilities; confusion matrix; the 1,500-flight test campaign as a strip plot of lead times per fault |
-| 5 QNX runtime | **Live scheduler trace**: every process writes each activation (start, end, the priority it ran at) into a lock-free ring in shared memory; the dashboard draws it as lanes like an RTOS trace viewer. Twin-period oscilloscope, jitter histogram, process table, crash / hang / CPU-hog tests with the twin's measured worst period, and the recorded chaos campaign |
+| 5 QNX runtime | **Live scheduler trace**: every process writes each activation (start, end, the priority it ran at) into a lock-free ring in shared memory; the dashboard draws it as lanes like an RTOS trace viewer. Twin-period oscilloscope, jitter histogram, process table (policy, CPU placement, restarts), crash / hang / CPU-hog tests with the twin's measured worst period, the **Escalate** test (did the OS let the diagnosis take priority 62?), and the recorded chaos campaign |
 
 The annunciator strip at the bottom lights a sensor amber above 3σ and red above 6σ, and flashes on a redline.
 
@@ -233,11 +338,13 @@ See [`docs/demo_script.md`](docs/demo_script.md).
 ```
 src/core/   engine model, flight scenarios, detector, diagnosis (portable C, no OS calls)
 src/rt/     the onboard processes and the QNX platform layer (rt.c)
-src/tools/  nadi_eval: the scoreboard
-tools/      classifier training (numpy)
+src/tools/  nadi_eval: the scoreboard; nadi_baseline: twin vs learned models vs redline
+tools/      classifier training, baseline comparison, kernel-trace analysis, escalation test
 web/        ground-station dashboard (three.js r160 vendored, no build step, works offline)
-qnx/        deploy script, boot snippet, security policy template
-results/    test scoreboard and per-mission CSV
+qnx/        VM setup and deploy, hardened image, security policy, kernel trace, evidence scripts
+codelab/    the QNX codelab written from this project, its sample programs and recorded outputs
+docs/       evidence transcripts from QNX, impact page, demo script
+results/    test campaign, baseline, kernel traces, escalation tests
 ```
 
 ## Limitations and next steps
@@ -246,10 +353,11 @@ results/    test scoreboard and per-mission CSV
   Rotax-class engine and replay it through `nadi_engine`.
 * `nadi_engine` stands in for the engine's sensor bus. On hardware it is replaced by a
   CAN driver reading the engine ECU; nothing downstream changes.
-* The QNX-specific code paths (pulse timer, sporadic server, resource managers,
-  `procmgr_ability`) are written against the QNX 8.0 APIs and must be compiled and
-  checked on a target; `qnx/nadi.secpol` is a template until compiled with
-  `secpolcompile`.
+* Everything QNX-specific has run on QNX 8.0 x86_64 in QEMU, not on flight
+  hardware. The aarch64 build compiles but has not run (no ARM board support in
+  this SDP for QEMU, and no Raspberry Pi here).
+* The security policy covers the processes this image runs and what they did while
+  it was generated; anything new must be added and the policy regenerated or edited.
 * Limits are illustrative, Rotax-914-like values, not taken from a certified manual.
   Nadi is research software, not a certified engine monitor.
 
@@ -260,6 +368,7 @@ results/    test scoreboard and per-mission CSV
 * MQ-1B lost to engine failure from a cracked crankshaft: https://www.airandspaceforces.com/1130engine
 * Rotax iS engines publish engine data on a CANaerospace bus: https://www.flyrotax.com/p/products/technology
 * Adaptive partitioning scheduler not available in QNX 8.0 (QNX forum): https://community.qnx.com/sf/go/post122569
+* US Air Force accident reports for the engine failures Nadi models, and more: [`docs/impact.md`](docs/impact.md)
 
 ## Licence
 

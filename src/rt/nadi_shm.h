@@ -22,7 +22,7 @@
 
 #define NADI_SHM_NAME    "/nadi"
 #define NADI_SHM_MAGIC   0x4E414449u      /* "NADI" */
-#define NADI_SHM_VERSION 4
+#define NADI_SHM_VERSION 5
 
 #define NADI_HIST_BUCKETS 16
 
@@ -57,6 +57,8 @@ struct nadi_health {
     int      rt_policy;               /* what the OS actually granted */
     int      rt_priority;
     int      timer_kind;              /* 1 = QNX timer pulse, 0 = clock_nanosleep */
+    int      cpu;                     /* CPU the last loop ran on */
+    uint32_t cpu_moves;               /* loops that ran on a different CPU than the one before */
 };
 
 struct nadi_diag_out {
@@ -68,10 +70,14 @@ struct nadi_diag_out {
     uint64_t runs;
     int      rt_policy;               /* SCHED_SPORADIC on QNX */
     double   budget_ms, period_ms;
-    int      chaos_active;            /* 1 hog, 2 hang */
+    int      chaos_active;            /* 1 hog, 2 hang, 3 escalate */
+    /* last privilege-escalation test: asked for esc_req, ran at esc_got,
+       esc_err = errno of the request (0 = the OS granted it) */
+    int      esc_req, esc_got, esc_err;
+    uint32_t esc_seq;
 };
 
-enum nadi_chaos { CHAOS_NONE = 0, CHAOS_HOG, CHAOS_HANG, CHAOS_CRASH, CHAOS_KILL_TWIN };
+enum nadi_chaos { CHAOS_NONE = 0, CHAOS_HOG, CHAOS_HANG, CHAOS_CRASH, CHAOS_KILL_TWIN, CHAOS_ESCALATE };
 
 struct nadi_cmd {
     uint32_t fault_seq;  int fault; double ramp_s;      /* -1 fault = clear */
@@ -85,6 +91,10 @@ extern const char *const nadi_proc_name[NADI_NPROC];
 
 struct nadi_sup {
     int      pid[NADI_NPROC];
+    uint64_t runmask[NADI_NPROC];     /* CPUs each process may run on (0 = any) */
+    char     sectype[NADI_NPROC][24]; /* security-policy type it was started as */
+    int      ncpu;                    /* CPUs on this machine */
+    int      secpol;                  /* 1 if a QNX security policy is in force */
     uint32_t restarts[NADI_NPROC];
     double   last_restart_wall[NADI_NPROC];
     char     last_reason[NADI_NPROC][48];
@@ -103,7 +113,7 @@ enum { TRK_RUN = 0, TRK_HOG = 1, TRK_RESTART = 2 };
 struct nadi_trace_ev {
     volatile uint64_t seq;            /* index + 1 once complete */
     uint64_t t0_ns, t1_ns;
-    uint8_t  who, prio, kind, pad;
+    uint8_t  who, prio, kind, cpu;    /* cpu: where it ran (at the end) */
     uint32_t aux;
 };
 struct nadi_trace {
@@ -123,6 +133,8 @@ struct nadi_shm {
     struct nadi_trace trace;
 };
 
+int rt_cpu_now(void);
+
 static inline void nadi_trace(struct nadi_shm *s, int who, int prio, int kind,
                               uint64_t t0, uint64_t t1, uint32_t aux)
 {
@@ -131,6 +143,7 @@ static inline void nadi_trace(struct nadi_shm *s, int who, int prio, int kind,
     __atomic_store_n(&e->seq, 0, __ATOMIC_RELEASE);
     e->t0_ns = t0; e->t1_ns = t1;
     e->who = (uint8_t)who; e->prio = (uint8_t)prio; e->kind = (uint8_t)kind; e->aux = aux;
+    e->cpu = (uint8_t)rt_cpu_now();
     __atomic_store_n(&e->seq, i + 1, __ATOMIC_RELEASE);
 }
 

@@ -1,4 +1,4 @@
-Nadi on QNX 8.0: evidence collected 2026-12-08 08:55 UTC from target 172.31.1.42
+Nadi on QNX 8.0: evidence collected 2026-12-08 12:54 UTC from target 172.31.1.42
 Host binaries built with: cc: targets available in /root/qnx800/host/linux/x86_64/etc/qcc:
 
 ===== host: binaries are QNX ELF files =====
@@ -14,7 +14,7 @@ build-qnx-x86_64/nadi_twin:   ELF 64-bit LSB pie executable, x86-64, version 1 (
 ===== target OS =====
 $ uname -a; pidin info | head -4
 QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-CPU:X86_64 Release:8.0.0  FreeMem:845MB/1023MB BootTime:Dec 07 20:37:39 UTC 2026
+CPU:X86_64 Release:8.0.0  FreeMem:843MB/1023MB BootTime:Dec 07 20:37:39 UTC 2026
 Processes: 29, Threads: 133
 Processor1: 10815026 AMD I86 F25M80S0 3295MHz FPU 
 Processor2: 10815026 AMD I86 F25M80S0 3295MHz FPU 
@@ -22,61 +22,81 @@ Processor2: 10815026 AMD I86 F25M80S0 3295MHz FPU
 ===== Nadi processes: priority + policy (f = FIFO, s = SPORADIC) =====
 $ pidin | grep -E 'nadi_|pid '
      pid tid name                         prio STATE          Blocked                     
- 4370456   1 ./bin/nadi_super              40f NANOSLEEP                                  
- 4382745   1 ./bin/nadi_twin               60f RECEIVE        2                           
- 4382745   2 ./bin/nadi_twin               60f RECEIVE        1                           
- 4382746   1 ./bin/nadi_diag               20s RECEIVE        1                           
- 4382747   1 ./bin/nadi_engine             55f RECEIVE        2                           
- 4382747   2 ./bin/nadi_engine             55f RECEIVE        1                           
- 4382748   1 ./bin/nadi_bridge             10f REPLY          163853                      
- 4382748   2 ./bin/nadi_bridge             10f NANOSLEEP                                  
+ 8261656   1 ./bin/nadi_super              40f NANOSLEEP                                  
+ 8273945   1 ./bin/nadi_twin               60f RECEIVE        2                           
+ 8273945   2 ./bin/nadi_twin               60f RECEIVE        1                           
+ 8273946   1 ./bin/nadi_diag               20s RECEIVE        1                           
+ 8273947   1 ./bin/nadi_engine             55f RECEIVE        2                           
+ 8273947   2 ./bin/nadi_engine             55f RECEIVE        1                           
+ 8273948   1 ./bin/nadi_bridge             10f REPLY          163853                      
+ 8273948   2 ./bin/nadi_bridge             10f NANOSLEEP                                  
 
 ===== resource managers registered by Nadi =====
 $ ls -l /dev/nadi
 total 0
-nrw-rw-rw-  1 root root 0 2026-12-08 08:54 fault
-nr--r--r--  1 root root 0 2026-12-08 08:54 health
+nrw-rw-rw-  1 root root 0 2026-12-08 12:53 fault
+nr--r--r--  1 root root 0 2026-12-08 12:53 health
 
 ===== the twin's verdict, read as a file =====
 $ cat /dev/nadi/health
-t=98.1 level=CALIBRATING score=0.00 calib=23%
+t=87.1 level=CALIBRATING score=0.00 calib=21%
 alert_t=-1.0 alert_ch=- redline_t=-1.0
-diagnosis=- confidence=0.00 time_to_limit_s=6 (egt)
-twin_period_us min=7310.7 avg=9999.7 max=11619.0 misses=0 loops=1238 policy=SCHED_FIFO/60 timer=pulse
-rpm   meas=  5278.82 twin=  5272.31 z=  0.00
-map   meas=   101.76 twin=   101.89 z=  0.00
-egt   meas=   835.72 twin=   839.32 z=  0.00
-cht   meas=    88.79 twin=    89.63 z=  0.00
-oilt  meas=    89.36 twin=    89.42 z=  0.00
-oilp  meas=   414.55 twin=   421.12 z=  0.00
-ff    meas=    23.44 twin=    23.45 z=  0.00
-vib   meas=     0.86 twin=     0.83 z=  0.00
+diagnosis=- confidence=0.00 time_to_limit_s=4 (egt)
+twin_period_us min=7901.2 avg=9999.3 max=11482.1 misses=0 loops=1107 policy=SCHED_FIFO/60 timer=pulse
+twin_cpu=1 moves=0 runmask=0x2 of 2 cpus, secpol=off
+rpm   meas=  5398.45 twin=  5393.36 z=  0.00
+map   meas=   106.67 twin=   106.56 z=  0.00
+egt   meas=   863.37 twin=   863.63 z=  0.00
+cht   meas=    87.83 twin=    88.14 z=  0.00
+oilt  meas=    88.12 twin=    88.38 z=  0.00
+oilp  meas=   414.85 twin=   422.90 z=  0.00
+ff    meas=    24.97 twin=    25.00 z=  0.00
+vib   meas=     0.86 twin=     0.84 z=  0.00
 
 ===== fault injection device =====
 $ cat /dev/nadi/fault
-fault=none onset_t=-1.0 ramp_s=120 t=100.6
+fault=none onset_t=-1.0 ramp_s=120 t=90.0
 faults: clear oil_filter_clog turbo_degradation wastegate_stuck induction_leak ignition_misfire coolant_loss egt_sensor_drift
 
 ===== inject a fault through the file system, then clear it =====
 $ echo 'oil_filter_clog 300' > /dev/nadi/fault; sleep 2; head -1 /dev/nadi/fault; echo clear > /dev/nadi/fault; sleep 1; head -1 /dev/nadi/fault
-fault=oil_filter_clog onset_t=103.0 ramp_s=300 t=119.3
-fault=none onset_t=-1.0 ramp_s=120 t=127.6
+fault=oil_filter_clog onset_t=92.4 ramp_s=300 t=108.6
+fault=none onset_t=-1.0 ramp_s=120 t=116.9
 
 ===== system log (slog2) written by Nadi =====
 $ slog2info 2>/dev/null | grep -E 'nadi_(twin|diag|engine|super)' | tail -25
-Dec 08 08:54:44.219              nadi_twin.4382745               events*     0  health at /dev/nadi/health
-Dec 08 08:54:44.219              nadi_twin.4382745               events      0  SCHED_FIFO priority 60 (granted), timer=QNX pulse
-Dec 08 08:54:44.272              nadi_diag.4382746               events*     0  SCHED_SPORADIC priority 20, budget 20 ms per 100 ms, then priority 5
-Dec 08 08:54:44.336            nadi_engine.4382747               events*     0  fault injection at /dev/nadi/fault
-Dec 08 08:54:57.228            nadi_engine.4382747               events      0  t=103.0 fault injected: oil_filter_clog, ramp 300 s
-Dec 08 08:54:59.267            nadi_engine.4382747               events      0  t=119.4 fault cleared
+Dec 08 11:51:10.481              nadi_twin.7012377               events      0  SCHED_FIFO priority 60 (granted), timer=QNX pulse
+Dec 08 11:51:10.534              nadi_diag.7012378               events*     0  SCHED_SPORADIC priority 20, budget 20 ms per 100 ms, then priority 5
+Dec 08 11:51:10.595            nadi_engine.7012379               events*     0  fault injection at /dev/nadi/fault
+Dec 08 11:51:34.786              nadi_diag.7012378               events      0  chaos: spinning the CPU for 15 s
+Dec 08 11:52:03.243              nadi_twin.7012377               events      0  t=421.1 health CALIBRATING -> NOMINAL (worst -, score 0.00)
+Dec 08 11:55:58.860             nadi_super.7344152               events*     0  2 CPUs, twin runmask 0x2, others 0x1, security policy not loaded
+Dec 08 11:55:58.870              nadi_twin.7356441               events*     0  health at /dev/nadi/health
+Dec 08 11:55:58.870              nadi_twin.7356441               events      0  SCHED_FIFO priority 60 (granted), timer=QNX pulse
+Dec 08 11:55:58.926              nadi_diag.7356442               events*     0  SCHED_SPORADIC priority 20, budget 20 ms per 100 ms, then priority 5
+Dec 08 11:55:58.986            nadi_engine.7356443               events*     0  fault injection at /dev/nadi/fault
+Dec 08 11:56:11.928              nadi_diag.7356442               events      0  chaos: escalation to priority 62 GRANTED - spinning 5 s above the sensor bus
+Dec 08 11:56:51.735              nadi_twin.7356441               events      0  t=421.9 health CALIBRATING -> NOMINAL (worst -, score 0.00)
+Dec 08 12:25:52.600             nadi_super.8011800               events*     0  2 CPUs, twin runmask 0x2, others 0x1, security policy not loaded
+Dec 08 12:25:52.612              nadi_twin.8024089               events*     0  health at /dev/nadi/health
+Dec 08 12:25:52.612              nadi_twin.8024089               events      0  SCHED_FIFO priority 60 (granted), timer=QNX pulse
+Dec 08 12:25:52.669              nadi_diag.8024090               events*     0  SCHED_SPORADIC priority 20, budget 20 ms per 100 ms, then priority 5
+Dec 08 12:25:52.740            nadi_engine.8024091               events*     0  fault injection at /dev/nadi/fault
+Dec 08 12:26:45.384              nadi_twin.8024089               events      0  t=421.1 health CALIBRATING -> NOMINAL (worst -, score 0.00)
+Dec 08 12:53:31.198             nadi_super.8261656               events*     0  2 CPUs, twin runmask 0x2, others 0x1, security policy not loaded
+Dec 08 12:53:31.207              nadi_twin.8273945               events*     0  health at /dev/nadi/health
+Dec 08 12:53:31.207              nadi_twin.8273945               events      0  SCHED_FIFO priority 60 (granted), timer=QNX pulse
+Dec 08 12:53:31.268              nadi_diag.8273946               events*     0  SCHED_SPORADIC priority 20, budget 20 ms per 100 ms, then priority 5
+Dec 08 12:53:31.331            nadi_engine.8273947               events*     0  fault injection at /dev/nadi/fault
+Dec 08 12:53:42.893            nadi_engine.8273947               events      0  t=92.4 fault injected: oil_filter_clog, ramp 300 s
+Dec 08 12:53:44.924            nadi_engine.8273947               events      0  t=108.6 fault cleared
 
 ===== shared memory object =====
 $ ls -l /dev/shmem/ | grep -i nadi
-nrw-r--r--  3 root root 263472 2026-12-08 08:54 nadi
+nrw-r--r--  3 root root 263632 2026-12-08 12:53 nadi
 
 ===== live execution trace (first events of /api/trace) =====
-{"head":3596,"now_us":44241767681,"ev":[[1,60,0,44224880577,6,0],[1,60,0,44224891472,15,0],[1,60,0,44224901367,3,0],[1,60,0,44224911281,2,0],[1,60,0,44224920674,7,0],[1,60,0,44224930673,2,0],[1,60,0,44224941242,0,0],[1,60,0,44224951721,1,0],[1,60,0,44224960869,1,0],[1,60,0,44224971288,1,0],[1,60,0,44224980328,9,0],[1,60,0,44224990726,0,0],[0,55,0,44224997951,14,0],[1,60,0,44225000499,7,0],[0,55,0,44225007536,9,0],[1,60,0,44225010810,12,0],[0,55,0,44225018051,10,0],[1,60,0,44225020988,12,0],[0,55,0,44225028906,10,0],[1,60,0,44225031001,9,0],[0,55,0,44225038330,80,0],[1,60,0,44225040386,7,0],[0,
+{"head":3302,"now_us":58567377092,"ev":[[1,60,0,58551869419,4,0,1],[1,60,0,58551879385,0,0,1],[1,60,0,58551889396,0,0,1],[1,60,0,58551899382,0,0,1],[1,60,0,58551908714,49,0,1],[1,60,0,58551918550,0,0,1],[1,60,0,58551929415,0,0,1],[1,60,0,58551939352,0,0,1],[1,60,0,58551949369,0,0,1],[1,60,0,58551959357,0,0,1],[1,60,0,58551969413,0,0,1],[1,60,0,58551978789,0,0,1],[1,60,0,58551989257,1,0,1],[0,55,0,58551993241,12,0,0],[1,60,0,58551999372,8,0,1],[0,55,0,58552003380,8,0,0],[1,60,0,58552008919,7,0,1],[0,55,0,58552013401,7,0,0],[1,60,0,58552019485,6,0,1],[0,55,0,58552022631,7,0,0],[1,60,0,5855202874
 
 ===== 1,000-mission evaluation run ON QNX (nadi_eval, priority 10, beside the live twin) =====
 

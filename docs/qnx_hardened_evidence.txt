@@ -1,0 +1,92 @@
+Nadi on the hardened QNX 8.0 image, security policy enforced   2026-12-08T12:50:33Z
+image: qnx/hardened_image.sh secure   policy: qnx/secpol/nadi.secpol
+
+== kernel and its options (-P 21s: priorities above 20 need the priority ability)
+QNX nadi 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+       1 procnto-smp-instr -mr -d 0777 -u 0777 -P 21s 
+
+== the policy is loaded (secpol -Q prints its id) and Nadi started at boot, each process as its own type
+policy id:e9d216d9 (immutable)
+     pid name                                                                             type             
+  360467 data/nadi/bin/nadi_super                                                         nadi_super_t     
+  385049 data/nadi/bin/nadi_twin                                                          nadi_twin_t      
+  413698 data/nadi/bin/nadi_diag                                                          nadi_diag_t      
+  430098 data/nadi/bin/nadi_engine                                                        nadi_engine_t    
+  430103 data/nadi/bin/nadi_bridge                                                        nadi_bridge_t    
+     pid tid name                         prio STATE          Blocked                     
+  360467   1 data/nadi/bin/nadi_super      40f NANOSLEEP                                  
+  385049   1 data/nadi/bin/nadi_twin       60f RECEIVE        2                           
+  385049   2 data/nadi/bin/nadi_twin       10f RECEIVE        1                           
+  413698   1 data/nadi/bin/nadi_diag       20s RECEIVE        1                           
+  430098   1 data/nadi/bin/nadi_engine     55f RECEIVE        2                           
+  430098   2 data/nadi/bin/nadi_engine     55f RECEIVE        1                           
+  430103   1 data/nadi/bin/nadi_bridge     10f REPLY          221197                      
+  430103   2 data/nadi/bin/nadi_bridge     10f NANOSLEEP                                  
+
+== what the policy grants the diagnosis process
+-------------------------------------------------
+SECPOL_BLOB_PMR
+nadi_diag_t  crc:7e5f613e
+    PROT_EXEC deny non-root
+    PROT_EXEC allow root inherit lock
+    PRIORITY allow root inherit lock subrange 0-20
+    MAP_FIXED deny non-root
+    MAP_FIXED allow root inherit lock
+    PUBLIC_CHANNEL deny non-root
+    PUBLIC_CHANNEL allow root inherit lock
+    CHANNEL_CONNECT allow root inherit lock subrange 29-29 (slogger_t)
+    EOL deny root non-root inherit lock
+-------------------------------------------------
+SECPOL_BLOB_PMA_RULES
+-------------------------------------------------
+SECPOL_BLOB_DERIVE
+
+== even root cannot start a program as the twin's type (no settypeid rule for user_root_t)
+on -T nadi_twin_t: exit status 1
+on: Operation not permitted (/proc/boot/pidin)
+
+== the resource managers work for root under the policy
+t=378.1 level=CALIBRATING score=0.00 calib=90%
+alert_t=-1.0 alert_ch=- redline_t=-1.0
+diagnosis=- confidence=0.00 time_to_limit_s=-1 (-)
+twin_period_us min=4260.2 avg=10000.0 max=15957.4 misses=1 loops=4750 policy=SCHED_FIFO/60 timer=pulse
+twin_cpu=1 moves=0 runmask=0x2 of 2 cpus, secpol=nadi_twin_t
+fault injected
+fault cleared
+
+== privilege escalation test: nadi_diag asks for FIFO 62 and spins 5 s
+{
+ "os": "QNX",
+ "asked_priority": 62,
+ "ran_at_priority": 20,
+ "request_errno": 0,
+ "granted": false,
+ "diag_priorities_while_spinning": [
+  20
+ ],
+ "sensor_bus_longest_gap_ms": 11.012,
+ "twin_stale_cycles": 2,
+ "twin_worst_period_ms": 11.267,
+ "twin_cycles_seen": 846,
+ "test_ran": true
+}
+
+== crash and hang of nadi_diag under the policy: the supervisor still restarts it
+before: nadi_engine=0 nadi_twin=0 nadi_diag=0 nadi_bridge=0
+after:  nadi_engine=0 nadi_twin=0 nadi_diag=2 nadi_bridge=0
+
+== system log (slog2)
+Dec 08 12:49:42.500             nadi_engine.430098               events*     0  fault injection at /dev/nadi/fault
+Dec 08 12:50:29.854             nadi_engine.430098               events      0  t=378.6 fault injected: coolant_loss, ramp 60 s
+Dec 08 12:50:31.866             nadi_engine.430098               events      0  t=394.7 fault cleared
+Dec 08 12:50:32.384               nadi_diag.413698               events      0  chaos: escalation to priority 62 refused (clamped), running at 20 - spinning 5 s
+Dec 08 12:50:35.156               nadi_twin.385049               events      0  t=421.1 health CALIBRATING -> NOMINAL (worst -, score 0.00)
+Dec 08 12:50:41.136               nadi_diag.413698               events      0  chaos: crashing on purpose
+Dec 08 12:50:41.296              nadi_super.360467               events      0  restarted nadi_diag (killed by signal 11)
+Dec 08 12:50:41.298              nadi_diag.1355778               events*     0  SCHED_SPORADIC priority 20, budget 20 ms per 100 ms, then priority 5
+Dec 08 12:50:45.050              nadi_diag.1355778               events      0  chaos: hanging (no heartbeat)
+Dec 08 12:50:48.073              nadi_super.360467               events      0  nadi_diag missed its heartbeat for 3 s, killing it
+Dec 08 12:50:48.178              nadi_super.360467               events      0  restarted nadi_diag (hung: heartbeat lost, killed)
+Dec 08 12:50:48.187              nadi_diag.1417218               events*     0  SCHED_SPORADIC priority 20, budget 20 ms per 100 ms, then priority 5
+
+== security errors logged by the system (empty means no denials besides the tests)

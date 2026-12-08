@@ -1,0 +1,14 @@
+Nadi for QNX 8.0 aarch64le   2026-12-08T12:35:53Z
+
+== built with qcc -Vgcc_ntoaarch64le
+/mnt/c/Lang/Hek/nadi/build-qnx-aarch64le/nadi_bridge: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=2faf35953c9875ff49f8571efceaf972, with debug_info, not stripped
+/mnt/c/Lang/Hek/nadi/build-qnx-aarch64le/nadi_ctl:    ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=187cd00c1d560890bb7f20a3de7cd027, with debug_info, not stripped
+/mnt/c/Lang/Hek/nadi/build-qnx-aarch64le/nadi_diag:   ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=278369e5ef78310bf150fe61ff5b1f53, with debug_info, not stripped
+/mnt/c/Lang/Hek/nadi/build-qnx-aarch64le/nadi_engine: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=aa40b24bef32a8a2827640c19b7e2283, with debug_info, not stripped
+/mnt/c/Lang/Hek/nadi/build-qnx-aarch64le/nadi_eval:   ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=b409596c9f2985d8c996dc964e2602f1, with debug_info, not stripped
+/mnt/c/Lang/Hek/nadi/build-qnx-aarch64le/nadi_super:  ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=c937d4e41e9580cac7fc40dcb6f82eb4, with debug_info, not stripped
+/mnt/c/Lang/Hek/nadi/build-qnx-aarch64le/nadi_twin:   ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=067fd14ab3f03b89ad2b138d37fab20a, with debug_info, not stripped
+
+Not run: this SDP has no aarch64 QEMU board support (startup-qemu-virt).
+Install the aarch64 QEMU BSP with the QNX Software Center, or copy
+build-qnx-aarch64le/ to a Raspberry Pi running QNX 8.0 (qnx/deploy.sh), then re-run.

@@ -23,7 +23,11 @@
 #include <sys/iofunc.h>
 #include <sys/dispatch.h>
 #include <sys/slog2.h>
+#include <sys/trace.h>
+#include <sys/syspage.h>
+#include <secpol/secpol.h>
 #endif
+#include <spawn.h>
 
 const char *const nadi_proc_name[NADI_NPROC] = { "nadi_engine", "nadi_twin", "nadi_diag", "nadi_bridge" };
 
@@ -96,6 +100,16 @@ int rt_current_policy(int *prio)
     return pol;
 }
 
+#ifdef __QNX__
+/* NADI_NO_KEV=1 in the environment turns the System Profiler events off */
+static int kev_on(void)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("NADI_NO_KEV") == NULL;
+    return on;
+}
+#endif
+
 /* ------------------------------------------------------------ logging --- */
 static char g_log_name[32] = "nadi";
 #ifdef __QNX__
@@ -126,11 +140,98 @@ void rt_log(int warn, const char *fmt, ...)
     vsnprintf(msg, sizeof msg, fmt, ap);
     va_end(ap);
     FILE *f = warn ? stderr : stdout;
+#ifdef __QNX__
+    /* the same line as a System Profiler user event, so a kernel trace
+       shows WHY the timeline changed, not only that it did */
+    if (kev_on()) (void)TraceEvent(_NTO_TRACE_INSERTUSRSTREVENT, KEV_LOG, msg);
+#endif
     fprintf(f, "%s: %s\n", g_log_name, msg);
     fflush(f);
 #ifdef __QNX__
     if (g_slog_ok) slog2c(g_slog, 0, warn ? SLOG2_WARNING : SLOG2_INFO, msg);
 #endif
+}
+
+/* ------------------------------------------------------------- CPUs --- */
+int rt_cpu_count(void)
+{
+#ifdef __QNX__
+    return _syspage_ptr->num_cpu;
+#else
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    return n > 0 ? (int)n : 1;
+#endif
+}
+
+int rt_cpu_now(void)
+{
+#ifdef __QNX__
+    return (int)SchedGetCpuNum();
+#else
+    int c = sched_getcpu();
+    return c < 0 ? 0 : c;
+#endif
+}
+
+int rt_secpol_active(void)
+{
+#ifdef __QNX__
+    return secpol_type_id() != 0 ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+void rt_kev(int code, int a, int b)
+{
+#ifdef __QNX__
+    if (kev_on()) (void)TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, code, a, b);
+#else
+    (void)code; (void)a; (void)b;
+#endif
+}
+
+extern char **environ;
+
+int rt_spawn(const char *path, char *const argv[], uint64_t runmask, const char *sectype, int prio)
+{
+    posix_spawnattr_t attr;
+    posix_spawnattr_init(&attr);
+    int pol = rt_current_policy(NULL);
+    if (prio > 0 && (pol == SCHED_FIFO || pol == SCHED_RR)) {
+        struct sched_param sp;
+        memset(&sp, 0, sizeof sp);
+        sp.sched_priority = prio;
+        posix_spawnattr_setschedparam(&attr, &sp);
+        posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSCHEDPARAM);
+    }
+#ifdef __QNX__
+    if (runmask) {
+        /* processor affinity is decided at spawn time, before the child runs
+           a single instruction: it can never be scheduled on another CPU */
+        pthread_spawnattr_setrunmask_np(&attr, runmask);
+        uint32_t xf = 0;
+        posix_spawnattr_getxflags(&attr, &xf);
+        posix_spawnattr_setxflags(&attr, xf | POSIX_SPAWN_EXPLICIT_CPU);
+    }
+    /* Last, because it ORs its own flag into the xflags. Does nothing when no
+       security policy is loaded, so the same binary runs on both images. */
+    if (sectype) secpol_posix_spawnattr_settypeid(NULL, &attr, sectype, SECPOL_TYPE_NAME);
+#else
+    (void)runmask; (void)sectype;
+#endif
+    pid_t pid;
+    int rc = posix_spawn(&pid, path, NULL, &attr, argv, environ);
+    posix_spawnattr_destroy(&attr);
+#ifndef __QNX__
+    if (rc == 0 && runmask) {
+        cpu_set_t cs; CPU_ZERO(&cs);
+        for (int i = 0; i < 64; i++) if (runmask & (1ull << i)) CPU_SET(i, &cs);
+        (void)sched_setaffinity(pid, sizeof cs, &cs);
+    }
+#endif
+    if (rc != 0) { errno = rc; return -1; }
+    return pid;
 }
 
 int rt_current_prio(void)

@@ -35,20 +35,24 @@ static int health_text(char *buf, size_t cap)
 {
     struct nadi_health h;
     struct nadi_diag_out dg;
+    struct nadi_sup su;
     if (!SHM_READ(g_shm, health, &h)) return snprintf(buf, cap, "busy\n");
     SHM_READ(g_shm, diag, &dg);
+    SHM_READ(g_shm, sup, &su);
     int n = snprintf(buf, cap,
         "t=%.1f level=%s score=%.2f calib=%.0f%%\n"
         "alert_t=%.1f alert_ch=%s redline_t=%.1f\n"
         "diagnosis=%s confidence=%.2f time_to_limit_s=%.0f (%s)\n"
-        "twin_period_us min=%.1f avg=%.1f max=%.1f misses=%llu loops=%llu policy=%s/%d timer=%s\n",
+        "twin_period_us min=%.1f avg=%.1f max=%.1f misses=%llu loops=%llu policy=%s/%d timer=%s\n"
+        "twin_cpu=%d moves=%u runmask=0x%llx of %d cpus, secpol=%s\n",
         h.t, nadi_level_name[h.level], h.score, 100 * h.calib_progress,
         h.alert_t, h.alert_ch >= 0 ? nadi_ch_name[h.alert_ch] : "-", h.redline_t,
         dg.cls > 0 ? nadi_fault_name[dg.cls] : "-", dg.confidence, dg.ttl_s,
         dg.ttl_ch >= 0 ? nadi_ch_name[dg.ttl_ch] : "-",
         h.period_us_min, h.period_us_avg, h.period_us_max,
         (unsigned long long)h.deadline_misses, (unsigned long long)h.loops,
-        rt_policy_name(h.rt_policy), h.rt_priority, h.timer_kind ? "pulse" : "nanosleep");
+        rt_policy_name(h.rt_policy), h.rt_priority, h.timer_kind ? "pulse" : "nanosleep",
+        h.cpu, h.cpu_moves, (unsigned long long)su.runmask[P_TWIN], su.ncpu, su.secpol ? su.sectype[P_TWIN] : "off");
     for (int c = 0; c < NADI_NCH && n < (int)cap; c++)
         n += snprintf(buf + n, cap - n, "%-5s meas=%9.2f twin=%9.2f z=%6.2f\n",
                       nadi_ch_name[c], h.meas[c], h.pred[c], h.z[c]);
@@ -168,6 +172,9 @@ int main(void)
             hs.period_hist[b]++;
             if (period_us > 1.5 * PERIOD_NS / 1000.0) hs.deadline_misses++;
         }
+        int cpu = rt_cpu_now();
+        if (hs.loops > 0 && cpu != hs.cpu) hs.cpu_moves++;
+        hs.cpu = cpu;
         if (exec_us > hs.exec_us_max) hs.exec_us_max = exec_us;
         sum_exec += exec_us;
         hs.loops++;
@@ -178,6 +185,7 @@ int main(void)
         uint64_t done = rt_now_ns();
         __atomic_store_n(&g_shm->twin_heartbeat_ns, done, __ATOMIC_RELEASE);
         nadi_trace(g_shm, TR_TWIN, hs.rt_priority, TRK_RUN, wake, done, 0);
+        rt_kev(KEV_TWIN_LOOP, (int)exec_us, hs.level);
     }
     return 0;
 }

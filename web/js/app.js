@@ -294,9 +294,15 @@ function buildQnx() {
   const log = [];
   let running = null;
   function periodsIn(t0, t1) {
-    const tw = trace.ev.filter(e => e.who === 1 && e.t0 >= t0 && e.t0 <= t1);
-    const p = []; for (let i = 1; i < tw.length; i++) { const d = tw[i].t0 - tw[i - 1].t0; if (d < 50) p.push(d); }   // skip gaps (recording loop, polling pause)
+    const tw = trace.ev.filter(e => e.who === 1 && e.t0 >= t0 && e.t0 <= t1).sort((a, b) => a.t0 - b.t0);
+    const p = []; for (let i = 1; i < tw.length; i++) { const d = tw[i].t0 - tw[i - 1].t0; if (d > 0.5 && d < 50) p.push(d); }   // skip gaps and the seam where a recording loops
     return p;
+  }
+  // longest gap between two activations of process `who` (no gap filter: a starved process shows up here)
+  function maxGap(who, t0, t1) {
+    const ev = trace.ev.filter(e => e.who === who && e.t0 >= t0 && e.t0 <= t1);
+    let g = 0; for (let i = 1; i < ev.length; i++) g = Math.max(g, ev[i].t0 - ev[i - 1].t0);
+    return ev.length > 1 ? g : null;
   }
   function startChaos(cmd) {
     if (store.mode !== "live") { toast("Chaos tests need a live Nadi"); return; }
@@ -308,13 +314,15 @@ function buildQnx() {
       const after = periodsIn(t0, performance.now());
       const stat = (a) => a.length ? { max: Math.max(...a), late: a.filter(x => x > 15).length, n: a.length } : null;
       const A = stat(after), Bf = stat(before);
-      log.unshift({ cmd, A, B: Bf, at: new Date().toLocaleTimeString() });
+      const esc = cmd === "escalate" && store.s && store.s.diag.esc ? { ...store.s.diag.esc, bus: maxGap(0, t0, performance.now()) } : null;
+      log.unshift({ cmd, A, B: Bf, esc, at: new Date().toLocaleTimeString() });
       running = null; drawLog();
-    }, cmd === "hog" ? 16000 : 6000);
+    }, cmd === "hog" ? 16000 : cmd === "escalate" ? 7000 : 6000);
   }
   function drawLog() {
     $("#chaosLog").innerHTML = (running ? [`<div><b>${running.cmd.toUpperCase()}</b> running… measuring the twin</div>`] : []).concat(log.map(l =>
-      `<div>${l.at} <b>${l.cmd.toUpperCase()}</b> · twin worst period ${l.A ? l.A.max.toFixed(3) : "—"} ms (before ${l.B ? l.B.max.toFixed(3) : "—"}) · late ${l.A ? l.A.late : 0}/${l.A ? l.A.n : 0}</div>`)).join("") + campaign;
+      l.esc ? `<div>${l.at} <b>ESCALATE</b> · diag asked for priority ${l.esc.req}, ran at <b style="color:${l.esc.got >= l.esc.req ? C.red : C.cyan}">${l.esc.got}</b>${l.esc.got >= l.esc.req ? " · GRANTED" : " · refused by the OS"} · longest sensor-bus gap ${l.esc.bus != null ? l.esc.bus.toFixed(0) : "—"} ms · twin worst period ${l.A ? l.A.max.toFixed(3) : "—"} ms</div>`
+      : `<div>${l.at} <b>${l.cmd.toUpperCase()}</b> · twin worst period ${l.A ? l.A.max.toFixed(3) : "—"} ms (before ${l.B ? l.B.max.toFixed(3) : "—"}) · late ${l.A ? l.A.late : 0}/${l.A ? l.A.n : 0}</div>`)).join("") + campaign;
   }
   // results of the recorded chaos campaign on the target (tools/chaos_campaign.py)
   let campaign = "";
@@ -340,7 +348,9 @@ function buildQnx() {
     const pol = { 0: `${R.policy} ${R.prio}`, 1: "FIFO 55", 2: `${s.diag.policy} 20→5`, 3: "FIFO 10" };
     $("#procRows").innerHTML = s.procs.map((q, i) => {
       const fl = q.since_restart_s >= 0 && q.since_restart_s < 6;
-      return `<tr class="${fl ? "flash" : ""}"><td>${q.name}</td><td>${[`FIFO 55`, `${R.policy.replace("SCHED_", "")} ${R.prio}`, `${(s.diag.policy || "").replace("SCHED_", "")}`, "FIFO 10"][i]}</td><td>${q.pid}</td><td>${q.restarts}${q.restarts ? ` · ${q.reason}` : ""}</td></tr>`;
+      const cpus = q.runmask == null ? "—" : q.runmask ? [...Array(64).keys()].filter(c => (BigInt(q.runmask) >> BigInt(c)) & 1n).join(",") : "any";
+      const sec = q.sectype && q.sectype !== "-" ? ` title="security type ${q.sectype}"` : "";
+      return `<tr class="${fl ? "flash" : ""}"${sec}><td>${q.name}</td><td>${[`FIFO 55`, `${R.policy.replace("SCHED_", "")} ${R.prio}`, `${(s.diag.policy || "").replace("SCHED_", "")}`, "FIFO 10"][i]}</td><td>${cpus}</td><td>${q.pid}</td><td>${q.restarts}${q.restarts ? ` · ${q.reason}` : ""}</td></tr>`;
     }).join("");
     s.procs.forEach(q => lastR[q.name] = q.restarts);
     $("#respSub").textContent = s.os === "QNX" ? "|period − 10 ms| · since boot · QNX 8.0" : `|period − 10 ms| · since boot · ${s.os}`;

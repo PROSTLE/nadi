@@ -1,0 +1,33 @@
+# Publishes the ground-station dashboard (web/) to GitHub Pages.
+# Without a running Nadi the page plays back a flight and a scheduler trace
+# recorded on QNX 8.0 (web/data/replay.json, web/data/trace_sample.json),
+# so judges can open it in a browser with nothing installed.
+#
+# One-time setup: repository Settings -> Pages -> Source: GitHub Actions.
+name: dashboard on GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4

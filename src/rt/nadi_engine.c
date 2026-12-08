@@ -136,6 +136,7 @@ int main(int argc, char **argv)
         int pf = __atomic_exchange_n(&g_pending_fault, -2, __ATOMIC_ACQ_REL);
         if (pf >= 0) {
             g_fault = pf; g_ramp = g_pending_ramp; g_onset = pf == F_NONE ? -1 : t;
+            rt_kev(KEV_ENGINE_FAULT, pf == F_NONE ? -1 : pf, (int)g_ramp);
             if (pf == F_NONE) rt_log(0, "t=%.1f fault cleared", t);
             else rt_log(1, "t=%.1f fault injected: %s, ramp %.0f s", t, nadi_fault_name[pf], g_ramp);
         }

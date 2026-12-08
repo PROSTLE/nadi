@@ -8,7 +8,7 @@
  *   GET  /api/stream       Server-Sent Events, 5 per second
  *   GET  /api/trace?since=N   execution trace of all processes (scheduler view)
  *   POST /api/fault?type=oil_filter_clog&ramp=120   (type=clear to repair)
- *   POST /api/chaos?cmd=hog|hang|crash
+ *   POST /api/chaos?cmd=hog|hang|crash|escalate
  *   POST /api/reset        start a new flight
  *
  * It only ever READS the onboard state (and writes the command mailbox).
@@ -165,23 +165,27 @@ static char *snapshot(void)
     for (int i = 0; i < NADI_HIST_BUCKETS; i++) jprintf(&b, "%s%u", i ? "," : "", h.period_hist[i]);
     jprintf(&b, "]},");
     jprintf(&b, "\"diag\":{\"cls\":\"%s\",\"label\":\"%s\",\"confidence\":%.3f,\"ttl_s\":%.0f,\"ttl_ch\":%d,"
-                "\"runs\":%llu,\"policy\":\"%s\",\"budget_ms\":%.0f,\"period_ms\":%.0f,\"chaos\":%d,\"alive\":%d,",
+                "\"runs\":%llu,\"policy\":\"%s\",\"budget_ms\":%.0f,\"period_ms\":%.0f,\"chaos\":%d,\"alive\":%d,"
+                "\"esc\":{\"seq\":%u,\"req\":%d,\"got\":%d,\"err\":%d},",
             nadi_fault_name[d.cls >= 0 && d.cls < NADI_NFAULT ? d.cls : 0],
             nadi_fault_label[d.cls >= 0 && d.cls < NADI_NFAULT ? d.cls : 0],
             fin(d.confidence), fin(d.ttl_s), d.ttl_ch, (unsigned long long)d.runs,
             rt_policy_name(d.rt_policy), d.budget_ms, d.period_ms, d.chaos_active,
-            dhb && now - dhb < 3000000000ull);
+            dhb && now - dhb < 3000000000ull, d.esc_seq, d.esc_req, d.esc_got, d.esc_err);
     jarr(&b, "prob", d.prob, NADI_NFAULT, "%.3f");
     jprintf(&b, "},\"procs\":[");
     double wall = rt_wall_s();
     for (int i = 0; i < NADI_NPROC; i++)
-        jprintf(&b, "%s{\"name\":\"%s\",\"pid\":%d,\"restarts\":%u,\"since_restart_s\":%.0f,\"reason\":\"%s\"}",
+        jprintf(&b, "%s{\"name\":\"%s\",\"pid\":%d,\"restarts\":%u,\"since_restart_s\":%.0f,\"reason\":\"%s\","
+                    "\"runmask\":%llu,\"sectype\":\"%s\"}",
                 i ? "," : "", nadi_proc_name[i], s.pid[i], s.restarts[i],
-                s.last_restart_wall[i] > 0 ? wall - s.last_restart_wall[i] : -1.0, s.last_reason[i]);
+                s.last_restart_wall[i] > 0 ? wall - s.last_restart_wall[i] : -1.0, s.last_reason[i],
+                (unsigned long long)s.runmask[i], s.sectype[i]);
     jprintf(&b, "],\"faults\":[");
     for (int k = 1; k < NADI_NFAULT; k++)
         jprintf(&b, "%s{\"id\":\"%s\",\"label\":\"%s\"}", k > 1 ? "," : "", nadi_fault_name[k], nadi_fault_label[k]);
-    jprintf(&b, "],\"os\":\"%s\"}",
+    jprintf(&b, "],\"ncpu\":%d,\"secpol\":%d,\"twin_cpu\":%d,\"twin_cpu_moves\":%u,\"os\":\"%s\"}",
+            s.ncpu, s.secpol, h.cpu, h.cpu_moves,
 #ifdef __QNX__
             "QNX"
 #else
@@ -324,7 +328,7 @@ static void *client(void *arg)
             usleep(200000);
         }
     } else if (!strcmp(url, "/api/trace")) {
-        /* Execution trace since event `since`: [who, prio, kind, start_us, dur_us, aux].
+        /* Execution trace since event `since`: [who, prio, kind, start_us, dur_us, aux, cpu].
            start_us is on the target's monotonic clock; now_us is that clock at the
            time of the reply, so a client can map events onto its own clock with one offset. */
         qparam(q, "since", v, sizeof v);
@@ -344,8 +348,8 @@ static void *client(void *arg)
             unsigned long long st = e->t0_ns / 1000;
             long long du = ((long long)e->t1_ns - (long long)e->t0_ns) / 1000;
             if (du < 0) continue;
-            n += (size_t)snprintf(out + n, cap - n, "%s[%u,%u,%u,%llu,%lld,%u]", first ? "" : ",",
-                                  e->who, e->prio, e->kind, st, du, e->aux);
+            n += (size_t)snprintf(out + n, cap - n, "%s[%u,%u,%u,%llu,%lld,%u,%u]", first ? "" : ",",
+                                  e->who, e->prio, e->kind, st, du, e->aux, e->cpu);
             first = 0;
             if (n + 80 > cap) break;
         }
@@ -367,7 +371,7 @@ static void *client(void *arg)
     } else if (!strcmp(url, "/api/chaos")) {
         qparam(q, "cmd", v, sizeof v);
         int c = !strcmp(v, "hog") ? CHAOS_HOG : !strcmp(v, "hang") ? CHAOS_HANG :
-                !strcmp(v, "crash") ? CHAOS_CRASH : 0;
+                !strcmp(v, "crash") ? CHAOS_CRASH : !strcmp(v, "escalate") ? CHAOS_ESCALATE : 0;
         if (!c) reply(fd, 400, "text/plain", "unknown chaos\n", 14);
         else {
             SHM_WRITE(g_shm, cmd, { g_shm->cmd.chaos = c; g_shm->cmd.chaos_seq++; });

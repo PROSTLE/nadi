@@ -140,8 +140,8 @@
     <div class="panel" id="p-resp"><h3>Jitter histogram <small id="respSub">|period − 10 ms| · log scale</small></h3><canvas id="resp"></canvas></div>
     <div class="panel" id="p-procs">
       <h3>Processes & chaos <small>supervised by nadi_super</small></h3>
-      <table class="procs"><thead><tr><th>Process</th><th>Policy</th><th>PID</th><th>Restarts</th></tr></thead><tbody id="procRows"></tbody></table>
-      <div class="chaosrow"><button class="btn danger small" data-c="hog">CPU hog</button><button class="btn danger small" data-c="hang">Hang</button><button class="btn danger small" data-c="crash">Crash</button></div>
+      <table class="procs"><thead><tr><th>Process</th><th>Policy</th><th>CPU</th><th>PID</th><th>Restarts</th></tr></thead><tbody id="procRows"></tbody></table>
+      <div class="chaosrow"><button class="btn danger small" data-c="hog">CPU hog</button><button class="btn danger small" data-c="hang">Hang</button><button class="btn danger small" data-c="crash">Crash</button><button class="btn danger small" data-c="escalate" title="the diagnosis process tries to raise itself to FIFO 62, above the sensor bus">Escalate</button></div>
       <div id="chaosLog" class="scroll"></div>
     </div>
   </section>

@@ -9,6 +9,7 @@
 #
 #   make eval     run the 350-mission scoreboard (host)
 #   make train    regenerate the classifier from training missions (host)
+#   make baseline physics twin vs learned model vs redline (host)
 
 TARGET ?= host
 ARCH   ?= aarch64le
@@ -16,7 +17,7 @@ ARCH   ?= aarch64le
 ifeq ($(TARGET),qnx)
   CC      = qcc
   CFLAGS  = -Vgcc_nto$(ARCH) -O2 -Wall -std=gnu11 -D_QNX_SOURCE
-  LDLIBS  = -lm -lsocket -lslog2
+  LDLIBS  = -lm -lsocket -lslog2 -lsecpol
   OUT     = build-qnx-$(ARCH)
 else
   CC     ?= gcc
@@ -39,6 +40,9 @@ $(OUT):
 $(OUT)/nadi_eval: src/tools/nadi_eval.c $(CORE) $(HDRS) | $(OUT)
 	$(CC) $(CFLAGS) -o $@ src/tools/nadi_eval.c $(CORE) $(LDLIBS)
 
+$(OUT)/nadi_baseline: src/tools/nadi_baseline.c $(CORE) $(HDRS) | $(OUT)
+	$(CC) $(CFLAGS) -o $@ src/tools/nadi_baseline.c $(CORE) $(LDLIBS)
+
 $(OUT)/%: src/rt/%.c $(CORE) $(RT) $(HDRS) | $(OUT)
 	$(CC) $(CFLAGS) -o $@ $< $(CORE) $(RT) $(LDLIBS)
 
@@ -53,6 +57,10 @@ campaign: $(OUT)/nadi_eval
 	$(OUT)/nadi_eval -n 500 -s 20001 -F 0 -c results/campaign/healthy_500.csv | tee results/campaign/healthy_500.txt
 	python3 tools/export_campaign.py results/campaign/missions_1000.csv results/campaign/healthy_500.csv web/data/campaign.json
 
+# physics twin vs a learned model vs redline (results/baseline/)
+baseline: $(OUT)/nadi_baseline
+	python3 tools/baseline_compare.py $(OUT)/nadi_baseline results/baseline
+
 train: $(OUT)/nadi_eval
 	$(OUT)/nadi_eval -n 700 -s 100000 -f $(OUT)/features.csv > /dev/null
 	python3 tools/train_classifier.py $(OUT)/features.csv src/core/diag_weights.h web/data/ml.json
@@ -64,4 +72,4 @@ run: all
 clean:
 	rm -rf build build-qnx-*
 
-.PHONY: campaign all eval train run clean
+.PHONY: campaign baseline all eval train run clean

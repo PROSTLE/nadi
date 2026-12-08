@@ -1,0 +1,15 @@
+{
+ "os": "QNX",
+ "asked_priority": 62,
+ "ran_at_priority": 62,
+ "request_errno": 0,
+ "granted": true,
+ "diag_priorities_while_spinning": [
+  62
+ ],
+ "sensor_bus_longest_gap_ms": 5001.499,
+ "twin_stale_cycles": 499,
+ "twin_worst_period_ms": 11.582,
+ "twin_cycles_seen": 952,
+ "test_ran": true
+}

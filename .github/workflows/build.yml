@@ -1,0 +1,14 @@
+# Host build and the scoreboard, on every push: the simulation results in the
+# README can be reproduced by anyone without QNX.
+name: build and test (host)
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make
+      - run: build/nadi_eval -n 160 -s 1 | tee scoreboard.txt
+      - run: grep -q "false ALERTs" scoreboard.txt

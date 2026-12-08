@@ -1,0 +1,4 @@
+hog: CPU time by priority
+  priority  20:  21.4%
+  priority   5:  78.6%
+timer pulses delivered to hog: 8

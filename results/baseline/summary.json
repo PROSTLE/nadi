@@ -1,0 +1,243 @@
+{
+ "learned_model_fit": {
+  "ridge": {
+   "rpm": {
+    "rmse_heldout": 88.06531611856236,
+    "r2_heldout": 0.8846052701650078
+   },
+   "map": {
+    "rmse_heldout": 0.8969474633846912,
+    "r2_heldout": 0.9920067603464009
+   },
+   "egt": {
+    "rmse_heldout": 15.263000851017166,
+    "r2_heldout": 0.7748022509495095
+   },
+   "cht": {
+    "rmse_heldout": 3.3023581551894354,
+    "r2_heldout": 0.9433638444007398
+   },
+   "oilt": {
+    "rmse_heldout": 2.204817565496056,
+    "r2_heldout": 0.9344254557009937
+   },
+   "oilp": {
+    "rmse_heldout": 8.795196114830665,
+    "r2_heldout": 0.6924370171778149
+   },
+   "ff": {
+    "rmse_heldout": 0.6418580663649254,
+    "r2_heldout": 0.9570407420686079
+   },
+   "vib": {
+    "rmse_heldout": 0.010730133453346433,
+    "r2_heldout": 0.7492398104095921
+   }
+  },
+  "mlp": {
+   "rpm": {
+    "rmse_heldout": 87.81608201107838,
+    "r2_heldout": 0.8870265700080855
+   },
+   "map": {
+    "rmse_heldout": 0.38002189720218843,
+    "r2_heldout": 0.9985554216965326
+   },
+   "egt": {
+    "rmse_heldout": 14.766348429626442,
+    "r2_heldout": 0.7962382564654935
+   },
+   "cht": {
+    "rmse_heldout": 3.144737179997451,
+    "r2_heldout": 0.9486968527811505
+   },
+   "oilt": {
+    "rmse_heldout": 1.9479100591867777,
+    "r2_heldout": 0.9489161972552991
+   },
+   "oilp": {
+    "rmse_heldout": 8.085879648190597,
+    "r2_heldout": 0.7400645593486934
+   },
+   "ff": {
+    "rmse_heldout": 0.6439190068993701,
+    "r2_heldout": 0.9567361652789002
+   },
+   "vib": {
+    "rmse_heldout": 0.009432786755900336,
+    "r2_heldout": 0.8078752952447075
+   }
+  }
+ },
+ "thresholds": [
+  1.0,
+  1.5,
+  2.0,
+  3.0,
+  5.0,
+  8.0
+ ],
+ "detection": {
+  "twin": {
+   "healthy": 125,
+   "false_alerts": 0,
+   "fault_flights": 875,
+   "early": 0,
+   "detected": 875,
+   "median_delay_s": 77.0,
+   "by_fault": {
+    "oil_filter_clog": 125,
+    "turbo_degradation": 125,
+    "wastegate_stuck": 125,
+    "induction_leak": 125,
+    "ignition_misfire": 125,
+    "coolant_loss": 125,
+    "egt_sensor_drift": 125
+   },
+   "median_lead_over_redline_s": 306.0
+  },
+  "redline": {
+   "healthy": 125,
+   "false_alerts": 0,
+   "fault_flights": 875,
+   "early": 0,
+   "detected": 571,
+   "median_delay_s": 386.0,
+   "by_fault": {
+    "oil_filter_clog": 125,
+    "turbo_degradation": 0,
+    "wastegate_stuck": 95,
+    "induction_leak": 0,
+    "ignition_misfire": 125,
+    "coolant_loss": 125,
+    "egt_sensor_drift": 101
+   }
+  },
+  "learned": {
+   "healthy": 125,
+   "false_alerts": 125,
+   "fault_flights": 875,
+   "early": 155,
+   "detected": 720,
+   "median_delay_s": 74.0,
+   "by_fault": {
+    "oil_filter_clog": 105,
+    "turbo_degradation": 97,
+    "wastegate_stuck": 106,
+    "induction_leak": 106,
+    "ignition_misfire": 97,
+    "coolant_loss": 106,
+    "egt_sensor_drift": 103
+   },
+   "median_lead_over_redline_s": 246.0
+  },
+  "learned_raised_threshold": {
+   "healthy": 125,
+   "false_alerts": 98,
+   "fault_flights": 875,
+   "early": 30,
+   "detected": 845,
+   "median_delay_s": 127.0,
+   "by_fault": {
+    "oil_filter_clog": 122,
+    "turbo_degradation": 121,
+    "wastegate_stuck": 125,
+    "induction_leak": 122,
+    "ignition_misfire": 114,
+    "coolant_loss": 122,
+    "egt_sensor_drift": 119
+   },
+   "median_lead_over_redline_s": 264.0,
+   "threshold": 8.0,
+   "matched_twin_false_alert_rate": false
+  },
+  "mlp": {
+   "healthy": 125,
+   "false_alerts": 106,
+   "fault_flights": 875,
+   "early": 52,
+   "detected": 823,
+   "median_delay_s": 74.0,
+   "by_fault": {
+    "oil_filter_clog": 119,
+    "turbo_degradation": 114,
+    "wastegate_stuck": 119,
+    "induction_leak": 118,
+    "ignition_misfire": 119,
+    "coolant_loss": 120,
+    "egt_sensor_drift": 114
+   },
+   "median_lead_over_redline_s": 264.0
+  },
+  "mlp_raised_threshold": {
+   "healthy": 125,
+   "false_alerts": 33,
+   "fault_flights": 875,
+   "early": 13,
+   "detected": 862,
+   "median_delay_s": 126.0,
+   "by_fault": {
+    "oil_filter_clog": 123,
+    "turbo_degradation": 123,
+    "wastegate_stuck": 124,
+    "induction_leak": 124,
+    "ignition_misfire": 123,
+    "coolant_loss": 125,
+    "egt_sensor_drift": 120
+   },
+   "median_lead_over_redline_s": 265.0,
+   "threshold": 8.0,
+   "matched_twin_false_alert_rate": false
+  }
+ },
+ "diagnosis": {
+  "twin": {
+   "at_alert_plus_0s": {
+    "missions": 875,
+    "correct": 875,
+    "accuracy": 1.0
+   },
+   "at_alert_plus_30s": {
+    "missions": 875,
+    "correct": 875,
+    "accuracy": 1.0
+   }
+  },
+  "learned": {
+   "at_alert_plus_0s": {
+    "missions": 720,
+    "correct": 684,
+    "accuracy": 0.95
+   },
+   "at_alert_plus_30s": {
+    "missions": 720,
+    "correct": 705,
+    "accuracy": 0.9791666666666666
+   }
+  },
+  "mlp": {
+   "at_alert_plus_0s": {
+    "missions": 823,
+    "correct": 795,
+    "accuracy": 0.9659781287970839
+   },
+   "at_alert_plus_30s": {
+    "missions": 823,
+    "correct": 811,
+    "accuracy": 0.9854191980558931
+   }
+  },
+  "raw": {
+   "at_alert_plus_0s": {
+    "missions": 875,
+    "correct": 826,
+    "accuracy": 0.944
+   },
+   "at_alert_plus_30s": {
+    "missions": 875,
+    "correct": 834,
+    "accuracy": 0.9531428571428572
+   }
+  }
+ }
+}
