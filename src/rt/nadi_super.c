@@ -52,8 +52,7 @@ static void note_restart(int i, const char *why)
         g_shm->sup.last_restart_wall[i] = rt_wall_s();
         snprintf(g_shm->sup.last_reason[i], sizeof g_shm->sup.last_reason[i], "%s", why);
     });
-    printf("nadi_super: restarted %s (%s)\n", nadi_proc_name[i], why);
-    fflush(stdout);
+    rt_log(1, "restarted %s (%s)", nadi_proc_name[i], why);
 }
 
 int main(int argc, char **argv)
@@ -65,6 +64,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "-s") && i + 1 < argc) seed = argv[++i];
         else if (!strcmp(argv[i], "-w") && i + 1 < argc) warp = argv[++i];
     }
+    rt_log_open("nadi_super");
     char self[512];
     snprintf(self, sizeof self, "%s", argv[0]);
     snprintf(g_dir, sizeof g_dir, "%s", dirname(self));
@@ -126,7 +126,7 @@ int main(int argc, char **argv)
         /* diag heartbeat watchdog */
         uint64_t hb = __atomic_load_n(&g_shm->diag_heartbeat_ns, __ATOMIC_ACQUIRE);
         if (hb && rt_now_ns() - hb > 3000000000ull && pid[P_DIAG] > 0) {
-            printf("nadi_super: nadi_diag missed its heartbeat for 3 s, killing it\n");
+            rt_log(1, "nadi_diag missed its heartbeat for 3 s, killing it");
             g_hb_killed = 1;
             kill(pid[P_DIAG], SIGKILL);
             __atomic_store_n(&g_shm->diag_heartbeat_ns, 0, __ATOMIC_RELEASE);

@@ -81,13 +81,14 @@ int main(int argc, char **argv)
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
 
+    rt_log_open("nadi_engine");
     g_shm = nadi_shm_open(0);
-    if (!g_shm) { fprintf(stderr, "nadi_engine: shared memory not found (start nadi_super)\n"); return 1; }
+    if (!g_shm) { rt_log(1, "shared memory not found (start nadi_super)"); return 1; }
 
     rt_set_fifo(55);
     rt_lock_memory();
     if (rt_dev_start("/dev/nadi/fault", 0666, dev_fault_read, dev_fault_write) == 0)
-        printf("nadi_engine: fault injection at /dev/nadi/fault\n");
+        rt_log(0, "fault injection at /dev/nadi/fault");
 
     struct nadi_scenario sc;
     nadi_scenario_demo(&sc);
@@ -123,6 +124,7 @@ int main(int argc, char **argv)
         if (cmd.reset_seq != seen_reset) {          /* new flight */
             seen_reset = cmd.reset_seq;
             t = 0; g_fault = F_NONE; g_onset = -1;
+            rt_log(0, "new flight");
             nadi_scenario_inputs(&sc, 0, &in);
             nadi_state_init(&st, &in);
         }
@@ -134,6 +136,8 @@ int main(int argc, char **argv)
         int pf = __atomic_exchange_n(&g_pending_fault, -2, __ATOMIC_ACQ_REL);
         if (pf >= 0) {
             g_fault = pf; g_ramp = g_pending_ramp; g_onset = pf == F_NONE ? -1 : t;
+            if (pf == F_NONE) rt_log(0, "t=%.1f fault cleared", t);
+            else rt_log(1, "t=%.1f fault injected: %s, ramp %.0f s", t, nadi_fault_name[pf], g_ramp);
         }
 
         int steps = t < warp_until ? warp : 1;

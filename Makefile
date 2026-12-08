@@ -16,7 +16,7 @@ ARCH   ?= aarch64le
 ifeq ($(TARGET),qnx)
   CC      = qcc
   CFLAGS  = -Vgcc_nto$(ARCH) -O2 -Wall -std=gnu11 -D_QNX_SOURCE
-  LDLIBS  = -lm -lsocket
+  LDLIBS  = -lm -lsocket -lslog2
   OUT     = build-qnx-$(ARCH)
 else
   CC     ?= gcc

@@ -39,22 +39,24 @@ int main(void)
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
     struct nadi_shm *shm = nadi_shm_open(0);
-    if (!shm) { fprintf(stderr, "nadi_diag: shared memory not found\n"); return 1; }
+    rt_log_open("nadi_diag");
+    if (!shm) { rt_log(1, "shared memory not found"); return 1; }
 
     rt_set_sporadic(DIAG_PRIO, DIAG_LOW_PRIO, BUDGET_MS, PERIOD_MS);
     rt_drop_abilities();
     int prio = 0, pol = rt_current_policy(&prio);
 #ifdef SCHED_SPORADIC
     if (pol == SCHED_SPORADIC)
-        printf("nadi_diag: SCHED_SPORADIC priority %d, budget %.0f ms per %.0f ms, then priority %d\n",
+        rt_log(0, "SCHED_SPORADIC priority %d, budget %.0f ms per %.0f ms, then priority %d",
                prio, BUDGET_MS, PERIOD_MS, DIAG_LOW_PRIO);
     else
 #endif
-        printf("nadi_diag: %s priority %d (no sporadic server on this OS)\n", rt_policy_name(pol), prio);
+        rt_log(0, "%s priority %d (no sporadic server on this OS)", rt_policy_name(pol), prio);
     fflush(stdout);
 
     struct nadi_diag g;
     nadi_diag_init(&g);
+    int last_cls = F_NONE;
     struct nadi_detector d;
     nadi_det_init(&d);
     struct nadi_health h;
@@ -73,17 +75,17 @@ int main(void)
         int chaos = 0;
         if (cmd.chaos_seq != seen_chaos) { seen_chaos = cmd.chaos_seq; chaos = cmd.chaos; }
         if (chaos == CHAOS_CRASH) {
-            fprintf(stderr, "nadi_diag: chaos: crashing on purpose\n");
+            rt_log(1, "chaos: crashing on purpose");
             volatile int *bad = NULL;
             *bad = 1;                                   /* SIGSEGV */
         }
         if (chaos == CHAOS_HANG) {
-            fprintf(stderr, "nadi_diag: chaos: hanging (no heartbeat)\n");
+            rt_log(1, "chaos: hanging (no heartbeat)");
             SHM_WRITE(shm, diag, shm->diag.chaos_active = 2);
             for (;;) pause();
         }
         if (chaos == CHAOS_HOG) {
-            fprintf(stderr, "nadi_diag: chaos: spinning the CPU for 15 s\n");
+            rt_log(1, "chaos: spinning the CPU for 15 s");
             SHM_WRITE(shm, diag, shm->diag.chaos_active = 1);
             uint64_t end = rt_now_ns() + 15000000000ull;
             volatile double x = 1.0;
@@ -118,6 +120,11 @@ int main(void)
         memcpy(d.cneg, h.cneg, sizeof d.cneg);
         nadi_diag_update(&g, &d);
         runs++;
+        if (g.cls != last_cls) {
+            if (g.cls != F_NONE)
+                rt_log(1, "t=%.1f diagnosis: %s (%.0f%%)", h.t, nadi_fault_label[g.cls], 100 * g.confidence);
+            last_cls = g.cls;
+        }
 
         SHM_WRITE(shm, diag, {
             shm->diag.t = h.t;

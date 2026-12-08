@@ -121,8 +121,13 @@ particular reflects distinct simulated signatures, not field accuracy.
 | Microkernel process isolation | crash, hang or CPU-hog the diagnosis from the dashboard: the twin keeps its 10 ms cadence; `nadi_super` restarts the process (heartbeat watchdog for hangs) | `src/rt/nadi_super.c`, `src/rt/nadi_diag.c` |
 | Shared-memory **execution trace** | every process logs each activation (start, end, the priority it actually ran at, from `sched_curpriority`) into a lock-free ring; the dashboard's scheduler view and the chaos campaign are built on it | `src/rt/nadi_shm.h` `nadi_trace`, `src/rt/nadi_bridge.c` `/api/trace` |
 | `_NTO_CHF_FIXED_PRIORITY` | timer channels do not inherit pulse priority. The trace showed that without it, diag's own priority-20 timer pulses lifted a CPU-hogging diag back to 20 after its sporadic budget ran out (97 % of the time at 20 instead of ~20 %) | `src/rt/rt.c` `rt_timer_start` |
+| **slog2** system logger | health transitions, redlines, diagnoses, fault injections, restarts and chaos events go to the QNX system log: `slog2info \| grep nadi_` | `src/rt/rt.c` `rt_log_open`, `rt_log` |
 | Security policy | per-process least-privilege types (template, see status in file) | `qnx/nadi.secpol` |
 | Boot integration | health unit starts with the board | `qnx/post_startup.sh.snippet` |
+
+**Check it yourself:** with the VM running, `qnx/verify_on_target.sh` collects `pidin` priorities and
+policies, `/dev/nadi` reads and writes, `slog2info`, the live trace and a 1,000-mission run of
+`nadi_eval` on the target into [`docs/qnx_evidence.txt`](docs/qnx_evidence.txt).
 
 The twin measures its own wake-up period every tick and publishes min/avg/max and a
 histogram, so the timing claim is checked on the target rather than asserted.

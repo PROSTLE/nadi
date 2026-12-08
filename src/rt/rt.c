@@ -4,6 +4,7 @@
 #include "nadi_shm.h"
 
 #include <errno.h>
+#include <stdarg.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <sched.h>
@@ -21,6 +22,7 @@
 #include <sys/procmgr.h>
 #include <sys/iofunc.h>
 #include <sys/dispatch.h>
+#include <sys/slog2.h>
 #endif
 
 const char *const nadi_proc_name[NADI_NPROC] = { "nadi_engine", "nadi_twin", "nadi_diag", "nadi_bridge" };
@@ -92,6 +94,43 @@ int rt_current_policy(int *prio)
     pthread_getschedparam(pthread_self(), &pol, &sp);
     if (prio) *prio = sp.sched_priority;
     return pol;
+}
+
+/* ------------------------------------------------------------ logging --- */
+static char g_log_name[32] = "nadi";
+#ifdef __QNX__
+static slog2_buffer_t g_slog;
+static int g_slog_ok;
+#endif
+
+void rt_log_open(const char *name)
+{
+    snprintf(g_log_name, sizeof g_log_name, "%s", name);
+#ifdef __QNX__
+    slog2_buffer_set_config_t cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.num_buffers = 1;
+    cfg.buffer_set_name = g_log_name;
+    cfg.verbosity_level = SLOG2_INFO;
+    cfg.buffer_config[0].buffer_name = "events";
+    cfg.buffer_config[0].num_pages = 4;
+    g_slog_ok = slog2_register(&cfg, &g_slog, 0) == 0;
+#endif
+}
+
+void rt_log(int warn, const char *fmt, ...)
+{
+    char msg[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof msg, fmt, ap);
+    va_end(ap);
+    FILE *f = warn ? stderr : stdout;
+    fprintf(f, "%s: %s\n", g_log_name, msg);
+    fflush(f);
+#ifdef __QNX__
+    if (g_slog_ok) slog2c(g_slog, 0, warn ? SLOG2_WARNING : SLOG2_INFO, msg);
+#endif
 }
 
 int rt_current_prio(void)

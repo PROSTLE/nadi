@@ -62,13 +62,14 @@ int main(void)
 {
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
+    rt_log_open("nadi_twin");
     g_shm = nadi_shm_open(0);
-    if (!g_shm) { fprintf(stderr, "nadi_twin: shared memory not found\n"); return 1; }
+    if (!g_shm) { rt_log(1, "shared memory not found"); return 1; }
 
     int ok = rt_set_fifo(TWIN_PRIO);
     rt_lock_memory();
     if (rt_dev_start("/dev/nadi/health", 0444, health_text, NULL) == 0)
-        printf("nadi_twin: health at /dev/nadi/health\n");
+        rt_log(0, "health at /dev/nadi/health");
     struct rt_timer *tm = rt_timer_start(PERIOD_NS, TWIN_PRIO);
     rt_drop_abilities();          /* nothing below needs to change priority */
 
@@ -92,10 +93,10 @@ int main(void)
     uint64_t prev = rt_now_ns();
     double twin_out[NADI_NCH];
 
-    printf("nadi_twin: %s priority %d (%s), timer=%s\n", rt_policy_name(hs.rt_policy),
+    rt_log(0, "%s priority %d (%s), timer=%s", rt_policy_name(hs.rt_policy),
            hs.rt_priority, ok == 0 ? "granted" : "not granted: run as root for real-time",
            hs.timer_kind ? "QNX pulse" : "clock_nanosleep");
-    fflush(stdout);
+    int last_level = -1, last_redline = 0;
 
     while (!g_stop) {
         rt_timer_wait(tm);
@@ -142,6 +143,16 @@ int main(void)
                 memcpy(hs.zf, det.zf, sizeof hs.zf);
                 memcpy(hs.cpos, det.cpos, sizeof hs.cpos);
                 memcpy(hs.cneg, det.cneg, sizeof hs.cneg);
+                if (hs.level != last_level) {
+                    if (last_level >= 0 || hs.level != 0)
+                        rt_log(hs.level >= 2, "t=%.1f health %s -> %s (worst %s, score %.2f)", hs.t,
+                               last_level >= 0 ? nadi_level_name[last_level] : "-", nadi_level_name[hs.level],
+                               hs.worst_ch >= 0 ? nadi_ch_name[hs.worst_ch] : "-", hs.score);
+                    last_level = hs.level;
+                }
+                if (hs.redline_now && !last_redline)
+                    rt_log(1, "t=%.1f REDLINE on %s", hs.t, hs.redline_ch >= 0 ? nadi_ch_name[hs.redline_ch] : "-");
+                last_redline = hs.redline_now;
             }
         }
 

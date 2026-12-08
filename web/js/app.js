@@ -295,7 +295,7 @@ function buildQnx() {
   let running = null;
   function periodsIn(t0, t1) {
     const tw = trace.ev.filter(e => e.who === 1 && e.t0 >= t0 && e.t0 <= t1);
-    const p = []; for (let i = 1; i < tw.length; i++) p.push(tw[i].t0 - tw[i - 1].t0);
+    const p = []; for (let i = 1; i < tw.length; i++) { const d = tw[i].t0 - tw[i - 1].t0; if (d < 50) p.push(d); }   // skip gaps (recording loop, polling pause)
     return p;
   }
   function startChaos(cmd) {
@@ -408,7 +408,7 @@ async function runDemo() {
   const N = 10;
   try {
     setView("command");
-    if (store.mode === "live" && store.s && store.s.t > 60 && store.s.health.level !== "CALIBRATING") { newFlight(); await sleep(1500); }
+    if (store.mode === "live" && store.s && store.s.t > 20) { newFlight(); await sleep(1500); }   // always start on the runway
     cap(1, N, "A medium-altitude drone on the runway. Its <b>turbocharged piston engine</b> is watched by Nadi, running on board on <b>QNX 8.0</b>: a physics twin predicts every engine sensor, <b>100 times a second</b>.");
     await wait(9000); if (!demo) return;
     if (store.s?.health.level === "CALIBRATING") {

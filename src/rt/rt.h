@@ -29,6 +29,12 @@ int  rt_set_background(int prio);              /* low priority, best effort */
 int  rt_set_sporadic(int prio, int low_prio, double budget_ms, double period_ms);
 int  rt_current_policy(int *prio);              /* returns policy */
 int  rt_current_prio(void);                     /* priority running right now */
+
+/* Event log. On QNX it goes to the system logger (slog2: read it with
+   `slog2info -b <name>`), and always to stdout/stderr. rt_log_open() must run
+   before rt_drop_abilities(). */
+void rt_log_open(const char *name);
+void rt_log(int warn, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 const char *rt_policy_name(int policy);
 void rt_lock_memory(void);
 void rt_drop_abilities(void);
